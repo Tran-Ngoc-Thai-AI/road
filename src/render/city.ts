@@ -39,8 +39,10 @@ export function additive(p: THREE.MeshBasicMaterialParameters) {
   return m;
 }
 
+let spot: THREE.DataTexture | undefined;
 /** Đốm sáng tròn, tắt mềm về mép. */
 function falloff() {
+  if (spot) return spot; // dùng chung cho mọi chặng, kẻo mỗi lần đổi chặng lại nạp thêm một ảnh
   const n = 32, data = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {
     const x = ((i % n) + 0.5) / n * 2 - 1, y = (Math.floor(i / n) + 0.5) / n * 2 - 1;
@@ -49,7 +51,7 @@ function falloff() {
   const t = new THREE.DataTexture(data, n, n);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
-  return t;
+  return (spot = t);
 }
 
 /** Gom tứ giác thành một hình duy nhất. */

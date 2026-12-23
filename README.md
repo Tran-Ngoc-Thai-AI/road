@@ -43,3 +43,4 @@ Nút "Đồ họa" ở menu đổi giữa hai mức. Mức Cao có bóng đổ v
 - Texture và model nằm ở `public/assets/`, nguồn và cách dựng lại ở `docs/assets.md`
 - Chụp ảnh và đo hiệu năng: chạy `npm run dev -- --port 5199`, rồi `node tools/shoot.mjs <thư mục ra>`. Cần Google Chrome. Thêm `--play=0` để máy tự lái trọn chặng 1
 - Dựng lại model bằng Blender 5.3: `blender --background --factory-startup --python tools/blender/riders.py` (cùng cách với `street.py` và `city.py`). Xem gần từng model ở `/tools/studio.html?view=front` khi dev server đang chạy
+- Mở xem mọi model trong Blender: chạy `tools/blender/view.py` theo cách trên, rồi mở `tools/blender/xem-model.blend`

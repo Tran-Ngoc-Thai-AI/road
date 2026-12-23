@@ -1,0 +1,34 @@
+{
+ "race": 1,
+ "quality": "low",
+ "phone": true,
+ "stop": false,
+ "firstSeenAt": {
+  "chase": 2042
+ },
+ "s": 4118,
+ "time": 137,
+ "police": false,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 3
+ },
+ "panel": "Chiều mưa Bình Thạnh\nHạng 3!\n\nĐủ để khoe với xóm.\n\n+1.500.000đ\n\nTrong ví 1.500.000đ\n\nChặng tiếp theo\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 1500000,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "binhthanh": 3
+  },
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}
