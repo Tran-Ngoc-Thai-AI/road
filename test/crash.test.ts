@@ -6,7 +6,7 @@ import { createRace, NO_INPUT, stepRace } from '../src/sim/race';
 const veh = (o: Partial<Vehicle>): Vehicle => ({ type: 'moto', s: 0, x: 2, ps: 0, px: 0, v: 0, cruise: 0, lane: 2, tint: 0, ...o });
 function setup(v: number, vehicles: Vehicle[] = []) {
   const st = createRace(RACES[0], BIKES[2], 1);
-  st.vehicles = vehicles; st.hazards = [];
+  st.vehicles = vehicles; st.hazards = []; st.rivals = []; st.time = 0;
   Object.assign(st.player, { s: 200, ps: 200, x: 2, v });
   return st;
 }
@@ -60,7 +60,7 @@ test('cùng seed và cùng thao tác cho cùng kết quả', () => {
   const play = (seed: number) => {
     const st = createRace(RACES[2], BIKES[1], seed);
     for (let i = 0; i < 1800; i++) stepRace(st, { ...NO_INPUT, gas: true, steer: Math.sin(i / 40) });
-    return JSON.stringify([st.player, st.vehicles]);
+    return JSON.stringify([st.player, st.rivals, st.vehicles]);
   };
   expect(play(5)).toBe(play(5));
   expect(play(5)).not.toBe(play(6));

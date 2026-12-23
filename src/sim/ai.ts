@@ -1,5 +1,5 @@
-import { DT, HAZARDS, type HazardType, START_S, SIDEWALK, VEHICLES, type VehicleType } from '../data';
-import type { RaceState } from './race';
+import { ATTACKS, DT, HAZARDS, type HazardType, START_S, SIDEWALK, VEHICLES, type VehicleType } from '../data';
+import { type Input, type RaceState, type Rider, targetOf } from './race';
 import type { Track } from './track';
 
 export type Vehicle = {
@@ -90,4 +90,50 @@ export function stepTraffic(st: RaceState) {
     if (rel < -BEHIND) place(st, a, player.s + AHEAD - 40, player.s + AHEAD, a.cruise > 0);
     else if (rel > AHEAD + 5) place(st, a, player.s - BEHIND + 2, player.s - 50, a.cruise > 0);
   }
+}
+
+/**
+ * Lái tự động: chọn làn ít nguy hiểm nhất rồi lái về đó.
+ * want là làn muốn tới khi đường trống, vmax là tốc độ muốn giữ.
+ */
+export function autopilot(st: RaceState, r: Rider, want: number, vmax: number): Input {
+  const { track } = st, w = track.halfWidth - 0.7;
+  const near: { gap: number; closing: number; x: number; reach: number }[] = [];
+  const scan = (s: number, x: number, v: number, len: number, wid: number) => {
+    const gap = s - r.s - (len + 1.8) / 2, closing = r.v - v;
+    if (gap > -len - 1.8 && gap < 110 && closing > -2) near.push({ gap: Math.max(gap, 0), closing: Math.max(closing, 1), x, reach: (wid + 0.7) / 2 + 0.35 });
+  };
+  for (const o of st.vehicles) scan(o.s, o.x, o.v, VEHICLES[o.type].len, VEHICLES[o.type].wid);
+  for (const h of st.hazards) if (Math.abs(h.s - r.s) < 115) scan(h.s, h.x, 0, HAZARDS[h.type].len, HAZARDS[h.type].wid);
+
+  let best = r.x, bestCost = Infinity, danger = 0;
+  for (let cx = -w; cx <= w; cx += 0.5) {
+    let cost = Math.abs(cx - r.x) * 0.25 + Math.abs(cx - want) * 0.2, risk = 0;
+    const travel = Math.abs(cx - r.x) / 7;
+    for (const o of near) {
+      const ttc = o.gap / o.closing;
+      if (ttc > 3.5) continue;
+      if (Math.abs(o.x - cx) < o.reach) risk = Math.max(risk, 3.5 - ttc);
+      // vật nằm giữa đường đi tới làn đó
+      else if ((o.x - r.x) * (o.x - cx) < 0 && ttc < travel + 0.25) risk = Math.max(risk, 3.5 - ttc);
+    }
+    cost += risk * risk * 3;
+    if (cost < bestCost) { bestCost = cost; best = cx; danger = risk; }
+  }
+  const p = track.at(r.s);
+  const drift = (p.curve * r.v * r.v * 0.45) / (r.bike.grip * st.def.grip);
+  const steer = Math.max(-1, Math.min(1, ((best - r.x) * 4 + drift) / 9.5));
+  const brake = danger > 2.4;
+  return { steer, gas: !brake && r.v < vmax, brake, punch: false, kick: false };
+}
+
+export function rivalInput(st: RaceState, r: Rider): Input {
+  const { player, rng } = st, gap = r.s - player.s;
+  // giữ đoàn đua không tản quá xa người chơi
+  const pace = gap > 0 ? 1 - Math.min(gap / 700, 0.14) : 1 + Math.min(-gap / 700, 0.1);
+  const fighting = Math.abs(gap) < 10 && player.down === 0 && r.aggression > 0.45;
+  const want = fighting ? player.x + (Math.sign(r.x - player.x) || 1) * 1.4 : 1.2 + r.aggression * 4;
+  const cmd = autopilot(st, r, want, r.bike.vmax * pace);
+  if (targetOf(st, r, ATTACKS.punch.reach) === player && rng() < r.aggression * 1.3 * DT) cmd[rng() < 0.65 ? 'punch' : 'kick'] = true;
+  return cmd;
 }

@@ -1,5 +1,7 @@
-import { type BikeDef, DT, FALL_TIME, HAZARDS, type RaceDef, SIDEWALK, START_S, VEHICLES } from '../data';
-import { type Hazard, makeHazards, spawnTraffic, stepTraffic, type Vehicle } from './ai';
+import {
+  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES,
+} from '../data';
+import { type Hazard, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
 import { makeRng } from './rng';
 import { Track } from './track';
 
@@ -7,6 +9,7 @@ export type Input = { steer: number; gas: boolean; brake: boolean; punch: boolea
 export const NO_INPUT: Input = { steer: 0, gas: false, brake: false, punch: false, kick: false };
 
 export type Rider = {
+  name: string; aggression: number;
   bike: BikeDef;
   s: number; x: number; v: number; vx: number;
   /** vị trí ở bước trước, để vẽ nội suy */
@@ -19,26 +22,42 @@ export type Rider = {
   thrown: number;
   /** thời gian còn được miễn va chạm sau khi dậy */
   safe: number;
+  /** sức chịu đòn, hết thì ngã */
+  stamina: number;
+  /** thời gian còn loạng choạng vì bị đá, đụng gì cũng ngã */
+  kicked: number;
+  cooldown: number;
+  /** đòn đang ra, side -1 là bên trái; t đếm lên từ 0 để vẽ */
+  attack: null | { type: AttackType; side: number; t: number };
+  finishedAt: number | null;
 };
 
-export type RaceEvent = { type: 'crash' | 'brush' | 'pothole'; rider: Rider };
+export type RaceEvent = { type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'go'; rider: Rider };
 
 export type RaceState = {
-  def: RaceDef; track: Track; rng: () => number; time: number;
-  player: Rider; vehicles: Vehicle[]; hazards: Hazard[];
+  def: RaceDef; track: Track; rng: () => number;
+  /** âm là đang đếm ngược */
+  time: number;
+  player: Rider; rivals: Rider[]; vehicles: Vehicle[]; hazards: Hazard[];
   /** sự kiện của bước vừa chạy, cho âm thanh và giao diện */
   events: RaceEvent[];
-  result: null | { kind: 'finish' | 'wrecked' };
+  result: null | { kind: 'finish'; place: number } | { kind: 'wrecked' };
 };
 
-function makeRider(bike: BikeDef, s: number, x: number): Rider {
-  return { bike, s, x, v: 0, vx: 0, ps: s, px: x, health: bike.durability, down: 0, thrown: 0, safe: 0 };
+function makeRider(name: string, bike: BikeDef, s: number, x: number, aggression = 0): Rider {
+  return {
+    name, aggression, bike, s, x, v: 0, vx: 0, ps: s, px: x, health: bike.durability, down: 0, thrown: 0, safe: 0,
+    stamina: MAX_STAMINA, kicked: 0, cooldown: 0, attack: null, finishedAt: null,
+  };
 }
 
 export function createRace(def: RaceDef, bike: BikeDef, seed: number): RaceState {
   const track = new Track(def), rng = makeRng(seed);
   const st: RaceState = {
-    def, track, rng, time: 0, player: makeRider(bike, START_S - 6, 2),
+    def, track, rng, time: -3, player: makeRider('Bạn', bike, START_S - 6, 2),
+    rivals: RIVALS.map((r, i) => makeRider(r.name, {
+      ...bike, id: 'rival', vmax: def.rivalV * (0.95 + 0.015 * i), accel: 8.5, grip: 1.1,
+    }, START_S + i * 2.5, i % 2 ? 1.8 : 4.6, r.aggression)),
     vehicles: [], hazards: makeHazards(track, rng), events: [], result: null,
   };
   spawnTraffic(st);
@@ -53,6 +72,56 @@ export function crash(st: RaceState, r: Rider) {
   r.thrown = Math.min(14, 2 + r.v * 0.35);
   r.v *= 0.35;
   r.vx = 0;
+  r.kicked = 0;
+  r.attack = null;
+}
+
+const riders = (st: RaceState) => [st.player, ...st.rivals];
+
+/** Đối thủ gần nhất trong tầm đánh, hoặc null. */
+export function targetOf(st: RaceState, r: Rider, reach: number): Rider | null {
+  let best: Rider | null = null, bestD = Infinity;
+  for (const o of riders(st)) {
+    const ds = Math.abs(o.s - r.s), dx = Math.abs(o.x - r.x);
+    if (o === r || o.down > 0 || o.safe > 0 || ds > ATTACK_REACH_S || dx > reach || ds + dx >= bestD) continue;
+    best = o; bestD = ds + dx;
+  }
+  return best;
+}
+
+function stepAttack(st: RaceState, r: Rider, input: Input) {
+  r.cooldown = Math.max(0, r.cooldown - DT);
+  if (r.attack && (r.attack.t += DT) > 0.35) r.attack = null;
+  const type = input.kick ? 'kick' : input.punch ? 'punch' : null;
+  if (!type || r.cooldown > 0 || r.down > 0) return;
+  const a = ATTACKS[type], o = targetOf(st, r, a.reach);
+  const side = o ? Math.sign(o.x - r.x) || 1 : 1;
+  r.cooldown = a.cooldown;
+  r.attack = { type, side, t: 0 };
+  st.events.push({ type: 'swing', rider: r });
+  if (!o) return;
+  o.stamina -= a.damage;
+  o.vx += side * a.push;
+  if (type === 'kick') o.kicked = 0.5;
+  st.events.push({ type: 'hit', rider: o });
+  if (o.stamina <= 0) crash(st, o);
+}
+
+/** Hai tay đua chạm nhau thì đẩy nhau ra, không ngã. */
+function separate(st: RaceState) {
+  const all = riders(st);
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j], dx = b.x - a.x;
+    if (a.down > 0 || b.down > 0 || Math.abs(a.s - b.s) > 1.7 || Math.abs(dx) > 0.75) continue;
+    const push = ((0.75 - Math.abs(dx)) / 2) * (Math.sign(dx) || 1);
+    a.x -= push; b.x += push;
+  }
+}
+
+/** Thứ hạng hiện tại của người chơi, 1 là dẫn đầu. */
+export function placeOf(st: RaceState): number {
+  const { player } = st;
+  return 1 + st.rivals.filter((r) => (r.finishedAt !== null ? player.finishedAt === null || r.finishedAt < player.finishedAt : player.finishedAt === null && r.s > player.s)).length;
 }
 
 export function moveRider(st: RaceState, r: Rider, input: Input) {
@@ -64,11 +133,14 @@ export function moveRider(st: RaceState, r: Rider, input: Input) {
     if (r.down === 0) {
       r.v = 0;
       r.safe = 2;
+      r.stamina = Math.max(r.stamina, MAX_STAMINA * 0.7);
       r.x = Math.max(-track.halfWidth + 1, Math.min(track.halfWidth - 1, r.x));
     }
     return;
   }
   r.safe = Math.max(0, r.safe - DT);
+  r.kicked = Math.max(0, r.kicked - DT);
+  r.stamina = Math.min(MAX_STAMINA, r.stamina + 3 * DT);
   const p = track.at(r.s);
   let a = input.brake ? -15 : input.gas ? r.bike.accel * (1 - (r.v / r.bike.vmax) ** 2) : -2.5;
   a -= 5 * p.grade;
@@ -78,7 +150,8 @@ export function moveRider(st: RaceState, r: Rider, input: Input) {
 
   const grip = r.bike.grip * def.grip;
   const target = input.steer * 9.5 * Math.min(1, r.v / 9);
-  r.vx += (target - r.vx) * Math.min(1, 7 * grip * DT);
+  // đang loạng choạng thì gần như không lái được
+  r.vx += (target - r.vx) * Math.min(1, (r.kicked > 0 ? 1.5 : 7) * grip * DT);
   const drift = (-p.curve * r.v * r.v * 0.45) / grip;
   r.s += r.v * DT;
   r.x += (r.vx + drift) * DT;
@@ -114,7 +187,8 @@ function hit(st: RaceState, r: Rider, s: number, x: number, v: number, size: { l
   const depthS = (size.len + RIDER.len) / 2 - Math.abs(ds), depthX = (size.wid + RIDER.wid) / 2 - Math.abs(dx);
   if (r.down > 0 || depthS <= 0 || depthX <= 0) return;
   const closing = (r.v - v) * -Math.sign(ds);
-  if (depthX < 0.22) {
+  if (r.kicked > 0) crash(st, r);
+  else if (depthX < 0.22) {
     // quẹt hông: bị đẩy ra và chậm lại một chút
     r.x += Math.sign(dx) * depthX;
     r.vx = Math.sign(dx) * 1.5;
@@ -130,13 +204,27 @@ function hit(st: RaceState, r: Rider, s: number, x: number, v: number, size: { l
 
 /** Chạy một bước 1/60 giây. */
 export function stepRace(st: RaceState, input: Input) {
+  const before = st.time;
   st.time += DT;
   st.events.length = 0;
-  const { player } = st;
-  player.ps = player.s; player.px = player.x;
+  const { player, rivals, track } = st;
+  for (const r of riders(st)) { r.ps = r.s; r.px = r.x; }
   stepTraffic(st);
-  moveRider(st, player, input);
+  if (st.time < 0) return;
+  if (before < 0) st.events.push({ type: 'go', rider: player });
+  for (const r of riders(st)) {
+    const cmd = r === player ? input : rivalInput(st, r);
+    stepAttack(st, r, cmd);
+    moveRider(st, r, cmd);
+  }
+  separate(st);
+  for (const r of rivals) if (r.finishedAt === null && r.s >= track.finish) r.finishedAt = st.time;
   if (st.result) return;
-  if (player.s >= st.track.finish) st.result = { kind: 'finish' };
-  else if (player.health <= 0) st.result = { kind: 'wrecked' };
+  if (player.health <= 0) st.result = { kind: 'wrecked' };
+  else if (player.s >= track.finish) {
+    st.result = { kind: 'finish', place: placeOf(st) };
+    player.finishedAt = st.time;
+  }
 }
+
+export const kmh = (v: number) => Math.round(v / KMH);

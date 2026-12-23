@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { HazardType, VehicleType } from '../data';
+import type { AttackType, HazardType, VehicleType } from '../data';
 
 // Mô hình dựng từ khối đơn giản, màu nằm ở từng đỉnh. Mũi xe hướng về -Z, gốc ở mặt đất.
 
@@ -153,6 +153,14 @@ export class RiderModel {
       this.legs.forEach((l, i) => l.rotation.set(-1.2 + (i ? step : -step) * 0.9, 0, 0));
       this.arms.forEach((a, i) => a.rotation.set((i ? step : -step) * 1.2 - 0.6, 0, 0));
     }
+  }
+
+  /** side -1 là trái; t là số giây từ lúc ra đòn. */
+  poseAttack(type: AttackType, side: number, t: number) {
+    const k = Math.sin(Math.min(1, t / 0.35) * Math.PI), i = side < 0 ? 0 : 1;
+    if (type === 'punch') this.arms[i].rotation.set(0.35 * k, -side * 1.5 * k, 0);
+    else this.legs[i].rotation.set(0.3 * k, -side * 1.35 * k, side * 0.5 * k);
+    this.body.rotation.z += side * (type === 'punch' ? -0.15 : 0.25) * k;
   }
 
   poseRide(lean: number, bounce: number) {

@@ -6,7 +6,7 @@ import { Track } from '../src/sim/track';
 // đường trống: ở đây chỉ kiểm tra cách xe chạy
 const empty = (i = 0) => {
   const st = createRace(RACES[i], BIKES[0], 1);
-  st.vehicles = []; st.hazards = [];
+  st.vehicles = []; st.hazards = []; st.rivals = []; st.time = 0;
   return st;
 };
 const run = (n: number, input: Partial<typeof NO_INPUT>, st = empty()) => {

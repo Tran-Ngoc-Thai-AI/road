@@ -24,6 +24,8 @@ export type RaceDef = {
   halfWidth: number; grip: number;
   /** số xe cộ quanh người chơi */
   traffic: number;
+  /** tốc độ tối đa trung bình của đối thủ */
+  rivalV: number;
   segments: Segment[];
 };
 
@@ -32,7 +34,7 @@ const R = (r: number) => 1 / r;
 
 export const RACES: RaceDef[] = [
   {
-    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22,
+    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 100 * KMH,
     segments: [
       { len: 400, curve: 0, zone: 'houses' }, { len: 250, curve: R(420), zone: 'houses' },
       { len: 350, curve: 0, zone: 'market' }, { len: 300, curve: -R(320), zone: 'houses' },
@@ -42,7 +44,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24,
+    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 114 * KMH,
     segments: [
       { len: 350, curve: 0, zone: 'houses' }, { len: 260, curve: -R(260), zone: 'houses' },
       { len: 240, curve: R(240), zone: 'market' }, { len: 250, curve: 0, zone: 'park' },
@@ -54,7 +56,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32,
+    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 130 * KMH,
     segments: [
       { len: 350, curve: 0, zone: 'tower' }, { len: 220, curve: R(170), zone: 'tower' },
       { len: 260, curve: 0, zone: 'houses' }, { len: 220, curve: -R(150), zone: 'houses' },
@@ -90,3 +92,22 @@ export const HAZARDS: Record<HazardType, { len: number; wid: number }> = {
 };
 
 export const FALL_TIME = 3;
+
+export const RIVALS = [
+  { name: 'Tèo Lùn', shirt: 0xf2c230, helmet: 0x2f6fd0, aggression: 0.5 },
+  { name: 'Sáu Lèo', shirt: 0x3a9a58, helmet: 0xf0ead8, aggression: 0.3 },
+  { name: 'Bảy Nhớt', shirt: 0x33343c, helmet: 0xf2c230, aggression: 0.8 },
+  { name: 'Tư Ghiền', shirt: 0xe87a2a, helmet: 0x33343c, aggression: 0.6 },
+  { name: 'Út Rồ Ga', shirt: 0xe35d9a, helmet: 0xe35d9a, aggression: 0.4 },
+  { name: 'Hai Cà Khịa', shirt: 0x8a4fb0, helmet: 0x3a9a58, aggression: 1 },
+  { name: 'Ba Bốc Đầu', shirt: 0x59b8c4, helmet: 0xd8322a, aggression: 0.7 },
+];
+
+export type AttackType = 'punch' | 'kick';
+/** tầm ngang, sát thương, thời gian chờ, lực đẩy ngang */
+export const ATTACKS: Record<AttackType, { reach: number; damage: number; cooldown: number; push: number }> = {
+  punch: { reach: 1.9, damage: 20, cooldown: 0.45, push: 2 },
+  kick: { reach: 2.3, damage: 12, cooldown: 0.95, push: 8 },
+};
+export const ATTACK_REACH_S = 2.4;
+export const MAX_STAMINA = 100;

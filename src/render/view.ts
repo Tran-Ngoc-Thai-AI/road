@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FALL_TIME, type HazardType, HAZARDS, KMH, SIDEWALK, VEHICLES, type VehicleType } from '../data';
+import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, SIDEWALK, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
 import { hazardGeometry, LIT, RiderModel, vehicleGeometry } from './models';
 
@@ -14,7 +14,7 @@ export class RaceView {
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 900);
   private fleet = {} as Record<VehicleType, Fleet>;
   private hazardMeshes: THREE.InstancedMesh[] = [];
-  private player: RiderModel;
+  private models: { rider: Rider; model: RiderModel }[] = [];
   private camX = 0;
   private shake = 0;
   private m = new THREE.Matrix4();
@@ -50,8 +50,9 @@ export class RaceView {
       this.hazardMeshes.push(im);
       this.scene.add(im);
     }
-    this.player = new RiderModel(st.player.bike.color, 0xf0ead8, 0xd8322a);
-    this.scene.add(this.player.root);
+    this.models.push({ rider: st.player, model: new RiderModel(st.player.bike.color, 0xf0ead8, 0xd8322a) });
+    st.rivals.forEach((rider, i) => this.models.push({ rider, model: new RiderModel(RIVALS[i].helmet, RIVALS[i].shirt, RIVALS[i].helmet, i === 1) }));
+    for (const { model } of this.models) this.scene.add(model.root);
   }
 
   private matrix(s: number, x: number, flip: boolean, y = 0) {
@@ -61,13 +62,18 @@ export class RaceView {
   }
 
   private poseRider(model: RiderModel, r: Rider, alpha: number) {
+    const rel = r.s - this.st.player.s;
+    model.root.visible = rel > -20 && rel < 330;
+    if (!model.root.visible) return;
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha), p = this.st.track.world(s, x);
     const curb = Math.abs(x) > this.st.track.halfWidth ? 0.12 : 0;
     model.root.position.set(p.x, p.y + curb, p.z);
     model.root.rotation.set(Math.atan(p.grade), -p.heading, 0, 'YXZ');
     if (r.down > 0) model.poseFall(1 - r.down / FALL_TIME, r.thrown);
     else {
-      model.poseRide(-r.vx * 0.055 - p.curve * r.v * r.v * 0.02, Math.sin(this.st.time * 38) * 0.012 * Math.min(1, r.v / 10));
+      model.poseRide(THREE.MathUtils.clamp(-r.vx * 0.055 - p.curve * r.v * r.v * 0.02, -0.6, 0.6), Math.sin(this.st.time * 38) * 0.012 * Math.min(1, r.v / 10));
+      if (r.kicked > 0) model.root.rotation.z += Math.sin(this.st.time * 45) * 0.25;
+      if (r.attack) model.poseAttack(r.attack.type, r.attack.side, r.attack.t);
       // nhấp nháy khi đang được miễn va chạm
       model.root.visible = r.safe <= 0 || Math.floor(this.st.time * 12) % 2 === 0;
     }
@@ -96,7 +102,7 @@ export class RaceView {
       }
       im.instanceMatrix.needsUpdate = true;
     }
-    this.poseRider(this.player, r, alpha);
+    for (const { rider, model } of this.models) this.poseRider(model, rider, alpha);
 
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha);
     this.camX = lerp(this.camX, x, 0.12);
