@@ -3,6 +3,7 @@ import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type Vehicl
 import type { RaceState, Rider } from '../sim/race';
 import { textures } from './assets';
 import { buildCity, buildSkyline, THEMES } from './city';
+import { Effects } from './effects';
 import { beacon, copGear, hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
 import { Walkers } from './walkers';
 
@@ -25,6 +26,9 @@ export class RaceView {
   private walkers: Walkers;
   private shadows: THREE.InstancedMesh;
   private lamps?: THREE.InstancedMesh;
+  private trails?: THREE.InstancedMesh;
+  private effects: Effects;
+  private stamina: number;
   private beam?: THREE.SpotLight;
   private rain?: THREE.LineSegments;
   private beacons: THREE.Mesh[] = [];
@@ -60,13 +64,16 @@ export class RaceView {
     sun.shadow.bias = -0.0013;
     this.skyline = buildSkyline(st.def);
     this.walkers = new Walkers(st);
-    this.scene.add(sun, sun.target, buildCity(st.def, st.track), this.skyline, this.walkers.group);
+    this.effects = new Effects(st, blob());
+    this.stamina = st.player.stamina;
+    this.scene.add(sun, sun.target, buildCity(st.def, st.track), this.skyline, this.walkers.group, this.effects.group);
 
     this.shadows = this.instanced(new THREE.PlaneGeometry(1.5, 1.4).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0, map: blob(), transparent: true, opacity: high ? 0.55 : 0.75, depthWrite: false }), st.def.traffic + 12);
     if (st.def.time !== 'morning') {
       const lamps = [new THREE.PlaneGeometry(0.5, 0.16).rotateY(Math.PI).translate(0, 0.8, -0.5), new THREE.PlaneGeometry(0.5, 0.12).translate(0, 0.8, 0.5)];
       this.lamps = this.instanced(merge(lamps.map((g, i) => paint(g, i ? 0xff2a1a : 0xfff2c0))), new THREE.MeshBasicMaterial({ vertexColors: true }), st.def.traffic);
+      this.trails = this.instanced(trailGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), st.def.traffic + 12);
       this.beam = new THREE.SpotLight(0xffeebb, st.def.time === 'night' ? 30 : 8, 45, 0.5, 0.7, 0.3);
       this.scene.add(this.beam, this.beam.target);
     }
@@ -133,7 +140,11 @@ export class RaceView {
     const { st, camera } = this, { track, player: r } = st;
     for (const f of Object.values(this.fleet)) f.tinted.count = f.fixed.count = 0;
     this.shadows.count = 0;
-    let n = 0;
+    let n = 0, t = 0;
+    // vệt đèn hậu dài theo tốc độ; người chơi không có để khỏi che đường
+    const trail = (s: number, x: number, v: number, back: number, wid: number, flip: boolean) => {
+      if (this.trails && v > 5) this.trails.setMatrixAt(t++, this.matrix(s - (flip ? -back : back), x, flip, 0.76, this.size.set(wid, 1, v * 0.05)));
+    };
     const shadow = (s: number, x: number, wid: number, len: number) =>
       this.shadows.setMatrixAt(this.shadows.count++, this.matrix(s, x, false, 0.035, this.size.set(wid * 1.5, 1, len * 1.15)));
     for (const v of st.vehicles) {
@@ -145,6 +156,7 @@ export class RaceView {
       const d = VEHICLES[v.type], vs = lerp(v.ps, v.s, alpha), vx = lerp(v.px, v.x, alpha);
       if (this.lamps) this.lamps.setMatrixAt(n, this.matrix(vs, vx, v.cruise < 0, 0, this.size.set(d.wid, 1, d.len + 0.12)));
       n++;
+      trail(vs, vx, v.v, d.len / 2, d.wid * 0.7, v.cruise < 0);
       shadow(vs, vx, d.wid, d.len);
       f.tinted.setColorAt(i, TINTS[Math.floor(v.tint * TINTS.length)]);
     }
@@ -163,19 +175,23 @@ export class RaceView {
     if (this.lamps) { this.lamps.count = n; this.lamps.instanceMatrix.needsUpdate = true; }
     for (const { rider, model } of this.models) {
       this.poseRider(model, rider, alpha);
+      if (model.root.visible && rider.down === 0 && rider !== r) trail(lerp(rider.ps, rider.s, alpha), lerp(rider.px, rider.x, alpha), rider.v, 0.8, 0.2, false);
       if (model.root.visible) shadow(lerp(rider.ps, rider.s, alpha), lerp(rider.px, rider.x, alpha), 0.7, 1.9);
     }
+    if (this.trails) { this.trails.count = t; this.trails.instanceMatrix.needsUpdate = true; }
     this.beacons.forEach((b, i) => { b.visible = Math.floor(st.time * 7) % 2 === i % 2; });
     this.shadows.instanceMatrix.needsUpdate = true;
     this.walkers.update();
+    this.effects.update();
 
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha);
     this.camX = lerp(this.camX, x, 0.12);
-    this.shake = Math.max(r.down > FALL_TIME - 0.4 ? 0.3 : 0, this.shake * 0.9);
+    this.shake = Math.max(r.down > FALL_TIME - 0.4 ? 0.3 : r.stamina < this.stamina ? 0.16 : 0, this.shake * 0.9);
+    this.stamina = r.stamina;
     const jolt = () => (Math.random() - 0.5) * this.shake;
-    const c = track.world(s - 5.2, this.camX * 0.92), t = track.world(s + 14, this.camX * 0.75);
+    const c = track.world(s - 5.2, this.camX * 0.92), look = track.world(s + 14, this.camX * 0.75);
     camera.position.set(c.x + jolt(), c.y + 2.6 + jolt(), c.z);
-    camera.lookAt(t.x, t.y + 0.9, t.z);
+    camera.lookAt(look.x, look.y + 0.9, look.z);
     camera.rotateZ(-r.vx * 0.004);
     camera.fov = 62 + 20 * Math.min(1, r.v / (150 * KMH));
     camera.updateProjectionMatrix();
@@ -189,7 +205,7 @@ export class RaceView {
     }
     if (this.rain) {
       this.rain.position.copy(camera.position);
-      this.rain.rotation.y = -t.heading;
+      this.rain.rotation.y = -look.heading;
       // trôi xuống và lùi về phía sau theo tốc độ
       const k = (st.time * 1.6) % 1;
       this.rain.position.y -= k * 14;
@@ -209,7 +225,7 @@ export class RaceView {
   dispose() {
     this.scene.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
-      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) {
+      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) {
         o.geometry.dispose();
         if (o.material !== LIT) o.material.dispose();
       }
@@ -218,6 +234,13 @@ export class RaceView {
     this.env.dispose();
     this.sun.dispose();
   }
+}
+
+/** Vệt sáng nằm ngang, đỏ ở gần xe và tắt dần về sau. */
+function trailGeometry() {
+  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), pos = g.getAttribute('position'), col: number[] = [];
+  for (let i = 0; i < pos.count; i++) col.push(...(pos.getZ(i) < 0.5 ? [0.3, 0.02, 0.015] : [0, 0, 0]));
+  return g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
 }
 
 let blobTexture: THREE.CanvasTexture | undefined;

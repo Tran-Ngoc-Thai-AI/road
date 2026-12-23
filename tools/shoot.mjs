@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith('--')), [out, quality = 'high'] = args.filter((a) => !a.startsWith('--'));
 const phone = flags.includes('--phone'), only = flags.find((f) => f.startsWith('--only='))?.slice(7).split(',').map(Number);
-const SHOTS = [[0, 14, 'sang-1'], [0, 45, 'sang-2'], [1, 20, 'mua-1'], [1, 44, 'mua-2'], [2, 12, 'dem-1'], [2, 40, 'dem-2']];
+const SHOTS = [[0, 14, 'sang-1'], [0, 45, 'sang-2'], [1, 20, 'mua-1'], [1, 44, 'mua-2'], [2, 12, 'dem-1'], [2, 40, 'dem-2'], [0, 45, 'nga', 0.35]];
 
 const profile = mkdtempSync(join(tmpdir(), 'road-shoot-')), port = 9300 + Math.floor(Math.random() * 600);
 const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -59,9 +59,9 @@ try {
   for (let i = 0; !(await run('!!window.__game?.st')); i++) { if (i > 40) throw new Error(`game không tải xong: ${log.join('; ')}`); await sleep(200); }
   mkdirSync(out, { recursive: true });
   const perf = {};
-  for (const [i, [race, seconds, name]] of SHOTS.entries()) {
-    if (only && !only.includes(i)) continue;
-    const at = await run(`__game.shot(${race}, ${seconds})`);
+  for (const [i, [race, seconds, name, fall = 0]] of SHOTS.entries()) {
+    if (only ? !only.includes(i) : i > 5) continue;
+    const at = await run(`__game.shot(${race}, ${seconds}, ${fall})`);
     await sleep(800);
     const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
     writeFileSync(join(out, `${name}${phone ? '-phone' : quality === 'low' ? '-low' : ''}.jpg`), Buffer.from(result.data, 'base64'));

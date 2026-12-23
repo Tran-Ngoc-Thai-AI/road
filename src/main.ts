@@ -8,7 +8,7 @@ import { loadAssets } from './render/assets';
 import { RaceView } from './render/view';
 import { buyBike, loadSave, type Save, settle, storeSave } from './save';
 import { autopilot } from './sim/ai';
-import { createRace, type Input, type RaceState, stepRace } from './sim/race';
+import { crash, createRace, type Input, type RaceState, stepRace } from './sim/race';
 import { hideScreen, homeHtml, Hud, loadErrorHtml, loadingHtml, pauseHtml, resultHtml, shopHtml, showScreen } from './ui';
 
 const touch = matchMedia('(pointer: coarse)');
@@ -145,10 +145,14 @@ function step() {
 }
 
 /** Dựng một thời điểm cố định của chặng rồi đứng hình, để chụp ảnh so sánh. */
-function shot(index: number, seconds: number, seed = 11) {
+function shot(index: number, seconds: number, fall = 0, seed = 11) {
   hideScreen();
   load(index, seed);
-  for (let i = 0; i < seconds / DT && !st.result; i++) stepRace(st, { ...autopilot(st, st.player, 2, 99), punch: true });
+  for (let left = Math.round(seconds / DT); left > 0 && !st.result; left--) {
+    stepRace(st, { ...autopilot(st, st.player, 2, 99), punch: true });
+    if (fall && left === Math.round(fall / DT)) crash(st, st.player);
+    if (left < 60) view!.update(1);
+  }
   mode = 'paused';
   return { s: Math.round(st.player.s), down: st.player.down, result: st.result };
 }

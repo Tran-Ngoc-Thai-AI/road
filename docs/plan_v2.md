@@ -103,7 +103,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` đạt, 64 test cũ không 
 | 3. Xe máy và tay đua | 3 xe người chơi khác dáng nhau, 7 đối thủ, cảnh sát hư cấu, bánh quay | `.glb` đủ node, đúng kích thước, dưới giới hạn tam giác | Lái, nghiêng, đấm, đá, ngã đều đúng khớp, không hở |
 | 4. Xe cộ, vật cản, người đi bộ | Xe máy thường, xe chở hàng, ba gác, ô tô, buýt, xe bánh mì, quán cà phê, sạp chợ, rào chắn, người đi bộ, gánh hàng rong | Kích thước lệch không quá 10% so với `VEHICLES` và `HAZARDS` | Không còn khối hộp nào trong phần xe và người |
 | 5. Phố Sài Gòn | Cửa sổ lõm, ban công, cửa cuốn, máy lạnh, bồn nước, chậu cây, cây xanh, cột điện, đèn đường, cầu | Cùng seed ra cùng thành phố | 3 chặng khác nhau rõ, vẫn giữ biển hiệu và dây điện |
-| 6. Hiệu ứng khi chơi | Bụi và tia lửa khi ngã, khói xả, nước bắn khi mưa, vệt sáng đèn hậu, rung camera khi trúng đòn | Số hạt không vượt giới hạn | Hiệu ứng không che đường hay đối thủ |
+| ✅ 6. Hiệu ứng khi chơi | Bụi và tia lửa khi ngã, khói xả, nước bắn khi mưa, vệt sáng đèn hậu, rung camera khi trúng đòn | Số hạt không vượt giới hạn | Hiệu ứng không che đường hay đối thủ |
 | 7. Tối ưu và nghiệm thu | Giảm tam giác ở xa, nén texture, xóa code dựng hình cũ không còn dùng, README, bộ ảnh "sau" | Tổng `dist/` không quá 8 MB | Đạt các mục tiêu bên dưới |
 
 **Phụ thuộc:** 1 → 2 → các phase sau. Phase 3, 4 và 5 cần Blender nhưng không cần nhau. Phase 6 chỉ cần Phase 2. Code dựng hình cũ của phần nào chỉ bị xóa khi model mới của phần đó đã chạy.
@@ -151,3 +151,4 @@ Chọn cách an toàn nhất, ghi vào "Nhật ký" rồi làm tiếp. Bị kẹ
 - Phase 0: Chrome DevTools MCP không mở được vì một Chrome khác đang giữ hồ sơ của nó. Thay bằng `tools/shoot.mjs`, chạy một Chrome riêng để chụp ảnh, đo hiệu năng và ghi lỗi console, network.
 - Phase 1: trường `quality` trong bản lưu là tùy chọn, vì test cũ đòi bản lưu đọc lại phải giống hệt.
 - Phase 2: Blender chưa được cài khi Phase 2 xong, nên làm Phase 6 trước vì phase này không cần Blender.
+- Phase 6: người chơi không có vệt đèn hậu vì vệt này che mặt đường ngay trước camera; xe khác vẫn có.
