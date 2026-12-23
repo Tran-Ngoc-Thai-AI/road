@@ -1,14 +1,45 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Ảnh dùng chung cho mọi chặng, tải một lần lúc mở game. Nguồn từng file: docs/assets.md.
+// Ảnh và model dùng chung cho mọi chặng, tải một lần lúc mở game. Nguồn từng file: docs/assets.md.
 
 export const TEXTURES = ['road', 'road_n', 'walk', 'walk_n', 'wall', 'wall_n', 'wet', 'sky-morning', 'sky-rain'] as const;
 export const textures = {} as Record<(typeof TEXTURES)[number], THREE.Texture>;
 
+export const MODELS = ['riders'] as const;
+/** Mọi node trong các file .glb, tra theo tên. Script dựng: tools/blender. */
+export const models: Record<string, { geometry: THREE.BufferGeometry; position: THREE.Vector3 }> = {};
+
+/** Ô chất liệu (uv.x) trong model: độ nhám, độ kim loại, màu tự sáng. Thứ tự khớp với FINISH trong tools/blender/lib.py. */
+const FINISH: [number, number, number][] = [
+  [0.9, 0, 0], [0.5, 0, 0], [0.22, 0.1, 0], [0.25, 1, 0], [0.85, 0, 0], [0.06, 0.3, 0], [0.2, 0, 0xffe2a0], [0.3, 0, 0xb00a04],
+];
+const lookup = (rgb: (f: (typeof FINISH)[number]) => number[]) => {
+  const t = new THREE.DataTexture(new Uint8Array(FINISH.flatMap((f) => [...rgb(f), 255])), FINISH.length, 1);
+  t.needsUpdate = true;
+  return t;
+};
+const surface = lookup(([rough, metal]) => [0, rough * 255, metal * 255]);
+/** Vật liệu chung của mọi model từ Blender. */
+export const MODEL = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface,
+  emissive: 0xffffff, emissiveMap: lookup(([, , c]) => [c >> 16, (c >> 8) & 255, c & 255]),
+});
+
+export function readModel(scene: THREE.Object3D) {
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const geometry: THREE.BufferGeometry = o.geometry, c = geometry.getAttribute('color'), rgb = new Float32Array(c.count * 3);
+    for (let i = 0; i < c.count; i++) rgb.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); // bỏ kênh alpha không dùng
+    geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    models[o.name] = { geometry, position: o.position };
+  });
+}
+
 /** Bị từ chối (reject) nếu thiếu bất kỳ file nào. */
 export async function loadAssets() {
-  const base = `${import.meta.env.BASE_URL}assets/`, loader = new THREE.TextureLoader();
-  await Promise.all(TEXTURES.map(async (name) => {
+  const base = `${import.meta.env.BASE_URL}assets/`, loader = new THREE.TextureLoader(), gltf = new GLTFLoader();
+  await Promise.all([...MODELS.map(async (name) => readModel((await gltf.loadAsync(`${base}models/${name}.glb`)).scene)), ...TEXTURES.map(async (name) => {
     const t = textures[name] = await loader.loadAsync(`${base}textures/${name}.webp`);
     if (name.startsWith('sky')) {
       t.colorSpace = THREE.SRGBColorSpace;
@@ -18,6 +49,6 @@ export async function loadAssets() {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
     }
-  }));
+  })]);
   textures.wet.repeat.setScalar(0.3);
 }

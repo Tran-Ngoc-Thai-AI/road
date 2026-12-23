@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
-import { textures } from './assets';
+import { MODEL, textures } from './assets';
 import { buildCity, buildSkyline, THEMES } from './city';
 import { Effects } from './effects';
-import { beacon, copGear, hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
+import { beacon, type Frame, hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
 import { Walkers } from './walkers';
 
 const lerp = THREE.MathUtils.lerp;
@@ -12,6 +12,8 @@ const TINTS = [0xd8322a, 0x2f6fd0, 0xf0ead8, 0xf2c230, 0x3a9a58, 0xe87a2a, 0x8a4
 
 /** nửa bề rộng vùng có bóng đổ (m) và cỡ ảnh bóng */
 const SHADOW_R = 45, SHADOW_MAP = 2048;
+
+const FRAMES: Frame[] = ['So', 'Con', 'Cub'];
 
 type Fleet = { tinted: THREE.InstancedMesh; fixed: THREE.InstancedMesh };
 
@@ -88,10 +90,10 @@ export class RaceView {
       im.userData.type = type;
       this.hazardMeshes.push(im);
     }
-    this.models.push({ rider: st.player, model: new RiderModel(st.player.bike.color, 0xf0ead8, 0xd8322a) });
-    st.rivals.forEach((rider, i) => this.models.push({ rider, model: new RiderModel(RIVALS[i].helmet, RIVALS[i].shirt, RIVALS[i].helmet, i === 1) }));
+    this.models.push({ rider: st.player, model: new RiderModel(({ cub: 'Cub', so: 'So', con: 'Con' } as Record<string, Frame>)[st.player.bike.id], { body: st.player.bike.color, shirt: 0xf0ead8, helmet: 0xd8322a }, 'Helmet', true) });
+    st.rivals.forEach((rider, i) => this.models.push({ rider, model: new RiderModel(FRAMES[i % 3], { body: RIVALS[i].helmet, shirt: RIVALS[i].shirt, helmet: RIVALS[i].helmet }, i === 1 ? 'NonLa' : 'Helmet', i % 2 === 0) }));
     for (const { rider } of st.cops) {
-      const model = new RiderModel(0xf4f4f4, 0x27407a, 0xf4f4f4, false, copGear());
+      const model = new RiderModel('Con', { body: 0xf4f4f4, shirt: 0x27407a, helmet: 0xf4f4f4 }, 'Helmet', false, true);
       const lights = [beacon(-0.13, 0xff2030), beacon(0.13, 0x2060ff)];
       model.bike.add(...lights);
       this.beacons.push(...lights);
@@ -126,6 +128,7 @@ export class RaceView {
     const curb = Math.abs(x) > this.st.track.halfWidth ? 0.12 : 0;
     model.root.position.set(p.x, p.y + curb, p.z);
     model.root.rotation.set(Math.atan(p.grade), -p.heading, 0, 'YXZ');
+    model.roll(s);
     if (r.down > 0) model.poseFall(1 - r.down / FALL_TIME, r.thrown);
     else {
       model.poseRide(THREE.MathUtils.clamp(-r.vx * 0.055 - p.curve * r.v * r.v * 0.02, -0.6, 0.6), Math.sin(this.st.time * 38) * 0.012 * Math.min(1, r.v / 10));
@@ -221,13 +224,13 @@ export class RaceView {
     position.copy(target.position).addScaledVector(dir, 130);
   }
 
-  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (LIT, ảnh biển hiệu) được giữ lại. */
+  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (LIT, MODEL, ảnh biển hiệu) được giữ lại. */
   dispose() {
     this.scene.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
       if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) {
         o.geometry.dispose();
-        if (o.material !== LIT) o.material.dispose();
+        if (o.material !== LIT && o.material !== MODEL) o.material.dispose();
       }
     });
     if (this.scene.background instanceof THREE.CanvasTexture) this.scene.background.dispose();

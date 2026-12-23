@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Xem gần model khi chạy dev server: /tools/studio.html?view=back|front -->
+<style>body { margin: 0 } canvas { display: block }</style>
+<script type="module">
+  import * as THREE from 'three';
+  import { loadAssets, textures } from '/src/render/assets.ts';
+  import { RiderModel } from '/src/render/models.ts';
+  await loadAssets();
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene();
+  r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true;
+  document.body.append(r.domElement);
+  scene.background = new THREE.Color(0x9aa4ad);
+  scene.environment = new THREE.PMREMGenerator(r).fromEquirectangular(textures['sky-morning']).texture;
+  scene.environmentIntensity = 0.6;
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.5); sun.position.set(-4, 9, 5); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); sun.shadow.mapSize.setScalar(2048); sun.shadow.bias = -0.001;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x777777 })); floor.receiveShadow = true;
+  scene.add(sun, floor);
+  const front = new URLSearchParams(location.search).get('view') === 'front';
+  const poses = [
+    ['Cub', () => {}], ['So', (m) => m.poseRide(0.45, 0)], ['Con', (m) => m.poseRide(-0.45, 0)],
+    ['Con', (m) => {}, true],
+    ['Cub', (m) => m.poseAttack('punch', 1, 0.17)], ['So', (m) => m.poseAttack('punch', -1, 0.17)],
+    ['Con', (m) => m.poseAttack('kick', 1, 0.17)], ['Cub', (m) => m.poseAttack('kick', -1, 0.17)],
+    ['So', (m) => m.poseFall(0.12, 1)], ['Con', (m) => m.poseFall(0.4, 1.6)], ['Cub', (m) => m.poseFall(0.8, 3)],
+  ];
+  const colors = [[0x3f9c8f, 0xf0ead8, 0xd8322a], [0xc8342b, 0x3a9a58, 0xf0ead8], [0x2450c8, 0xf2c230, 0x2f6fd0]];
+  poses.forEach(([frame, pose, cop], i) => {
+    const [body, shirt, helmet] = cop ? [0xf4f4f4, 0x27407a, 0xf4f4f4] : colors[i % 3];
+    const m = new RiderModel(frame, { body, shirt, helmet }, i === 1 ? 'NonLa' : 'Helmet', i % 2 === 0, cop);
+    m.poseRide(0, 0); pose(m);
+    m.root.position.set((i % 4 - 1.5) * 2, 0, (Math.floor(i / 4) - 1) * 3.2); m.root.rotation.y = front ? Math.PI - 0.5 : 0.35;
+    m.root.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(m.root);
+  });
+  const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100); cam.position.set(0, 7, 13.5); cam.lookAt(0, 0.4, 0.2);
+  r.render(scene, cam); document.title = 'xong';
+</script>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MODEL, models } from './assets';
 import type { AttackType, HazardType, VehicleType } from '../data';
 
 // Mô hình dựng từ khối đơn giản, màu nằm ở từng đỉnh. Mũi xe hướng về -Z, gốc ở mặt đất.
@@ -112,33 +113,57 @@ export function hazardGeometry(type: HazardType): THREE.BufferGeometry {
   }
 }
 
-/** Thùng sau và thanh đèn của xe cảnh sát hư cấu. */
-export const copGear = () => [box([0.5, 0.34, 0.3], [0, 1.05, 0.72], WHITE), box([0.52, 0.08, 0.31], [0, 1.02, 0.72], 0x2450c8), cyl(0.02, 0.02, 0.7, [0, 1.5, 0.82], METAL)];
 export const beacon = (x: number, color: number) => new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.13, 0.14).translate(x, 1.88, 0.82), new THREE.MeshBasicMaterial({ color }));
 
 export const LIT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55 });
 
-/** Tay đua có khớp: xe, thân, hai tay, hai chân. */
+/** Màu theo thứ tự TINT trong tools/blender/lib.py: phần cố định, dàn áo xe, áo, mũ. */
+type Tints = { body?: number; shirt?: number; helmet?: number };
+/** Gộp các node thành một lưới và nhuộm màu; uv.y của đỉnh cho biết nó thuộc phần nào. */
+function dress(names: string[], { body = 0xffffff, shirt = 0xffffff, helmet = 0xffffff }: Tints) {
+  const g = merge(names.map((n) => models[n].geometry)), uv = g.getAttribute('uv'), col = g.getAttribute('color');
+  const tint = [0xffffff, body, shirt, helmet].map((c) => new THREE.Color(c));
+  for (let i = 0; i < col.count; i++) {
+    const t = tint[Math.floor(uv.getY(i) * 4)];
+    col.setXYZ(i, col.getX(i) * t.r, col.getY(i) * t.g, col.getZ(i) * t.b);
+  }
+  return g;
+}
+
+export type Frame = 'Cub' | 'So' | 'Con';
+const WHEEL_R = 0.31;
+
+/** Tay đua có khớp: xe, hai bánh, thân, hai tay, hai chân. */
 export class RiderModel {
   readonly root = new THREE.Group();
   readonly bike = new THREE.Group();
   readonly body = new THREE.Group();
   readonly arms: THREE.Mesh[];
   readonly legs: THREE.Mesh[];
+  private wheels: THREE.Mesh[];
 
-  constructor(bikeColor: number, shirt: number, helmet: number, conical = false, extra: THREE.BufferGeometry[] = []) {
-    this.bike.add(new THREE.Mesh(merge([...bikeParts(bikeColor), ...extra]), LIT));
-    this.body.add(new THREE.Mesh(merge(torsoParts(shirt, helmet, conical)), LIT));
-    // dời gốc về vai và hông để xoay đúng khớp
-    const limb = (parts: THREE.BufferGeometry[], pivot: V3) => {
-      const m = new THREE.Mesh(merge(parts).translate(-pivot[0], -pivot[1], -pivot[2]), LIT);
-      m.position.set(...pivot);
-      this.body.add(m);
+  constructor(frame: Frame, tints: Tints, head: 'Helmet' | 'NonLa' = 'Helmet', pack = false, cop = false) {
+    const mesh = (to: THREE.Group, names: string[]) => {
+      const m = new THREE.Mesh(dress(names, tints), MODEL);
+      m.position.copy(models[names[0]].position);
+      to.add(m);
       return m;
     };
-    this.arms = [-1, 1].map((k) => limb(armParts(k, shirt), [k * 0.27, 1.34, 0.1]));
-    this.legs = [-1, 1].map((k) => limb(legParts(k, 0x2d3550), [k * 0.19, 0.9, 0.2]));
+    mesh(this.bike, [`${frame}_Frame`, ...(cop ? ['Cop'] : [])]);
+    this.wheels = [-0.68, 0.62].map((z) => {
+      const m = mesh(this.bike, [`${frame}_Wheel`]);
+      m.position.set(0, WHEEL_R, z);
+      return m;
+    });
+    mesh(this.body, ['Torso', head, ...(pack ? ['Pack'] : [])]); // các node này chung một gốc ở hông
+    this.arms = ['ArmL', 'ArmR'].map((n) => mesh(this.body, [n]));
+    this.legs = ['LegL', 'LegR'].map((n) => mesh(this.body, [n]));
     this.root.add(this.bike, this.body);
+  }
+
+  /** s là quãng đường đã đi (m). */
+  roll(s: number) {
+    for (const w of this.wheels) w.rotation.x = -(s / WHEEL_R) % (Math.PI * 2);
   }
 
   /** t từ 0 đến 1 trong lúc ngã; dist là quãng văng. */

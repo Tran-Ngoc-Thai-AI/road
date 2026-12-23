@@ -1,6 +1,6 @@
 # Plan v2: nâng cấp đồ họa "Quái Xế Sài Gòn"
 
-Status: APPROVED (2026-12-24). Xong Phase 0, 1, 2, 6. Phase 3, 4, 5 chờ cài Blender, Phase 7 mới làm một phần.
+Status: APPROVED (2026-12-24). Xong Phase 0, 1, 2, 3, 6. Còn Phase 4, 5 và phần còn lại của Phase 7.
 
 ## Context
 
@@ -100,7 +100,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` đạt, 64 test cũ không 
 | ✅ 0. Chuẩn bị | Lưu plan, tạo `.mcp.json`. Chụp ảnh "trước" ở 6 vị trí cố định (2 mỗi chặng, cùng seed), đo fps và lệnh vẽ | Test cũ | Có bộ ảnh và số đo gốc để so sánh |
 | ✅ 1. Ánh sáng và hai mức đồ họa | Tone mapping, vật liệu Standard, phản chiếu từ trời, bóng đổ, bloom, nút Cao/Thấp | Lưu, đọc và sửa giá trị `quality` hỏng; bản lưu cũ vẫn giữ tiền và xe | Cả hai mức chạy cả 3 chặng. Bóng không rung khi chạy. Chữ biển hiệu đêm vẫn đọc được |
 | ✅ 2. Mặt đường, trời và texture | `assets.ts`, màn hình tải, texture nhựa đường, vỉa hè, tường, ảnh trời, vũng nước phản chiếu | File thiếu thì báo lỗi, không treo; mọi file trong `public/assets` có trong `docs/assets.md` | Không thấy texture lặp hay nhấp nháy rõ. Chặn mạng thì hiện nút "Tải lại" |
-| ⏸ 3. Xe máy và tay đua | 3 xe người chơi khác dáng nhau, 7 đối thủ, cảnh sát hư cấu, bánh quay | `.glb` đủ node, đúng kích thước, dưới giới hạn tam giác | Lái, nghiêng, đấm, đá, ngã đều đúng khớp, không hở |
+| ✅ 3. Xe máy và tay đua | 3 xe người chơi khác dáng nhau, 7 đối thủ, cảnh sát hư cấu, bánh quay | `.glb` đủ node, đúng kích thước, dưới giới hạn tam giác | Lái, nghiêng, đấm, đá, ngã đều đúng khớp, không hở |
 | ⏸ 4. Xe cộ, vật cản, người đi bộ | Xe máy thường, xe chở hàng, ba gác, ô tô, buýt, xe bánh mì, quán cà phê, sạp chợ, rào chắn, người đi bộ, gánh hàng rong | Kích thước lệch không quá 10% so với `VEHICLES` và `HAZARDS` | Không còn khối hộp nào trong phần xe và người |
 | ⏸ 5. Phố Sài Gòn | Cửa sổ lõm, ban công, cửa cuốn, máy lạnh, bồn nước, chậu cây, cây xanh, cột điện, đèn đường, cầu | Cùng seed ra cùng thành phố | 3 chặng khác nhau rõ, vẫn giữ biển hiệu và dây điện |
 | ✅ 6. Hiệu ứng khi chơi | Bụi và tia lửa khi ngã, khói xả, nước bắn khi mưa, vệt sáng đèn hậu, rung camera khi trúng đòn | Số hạt không vượt giới hạn | Hiệu ứng không che đường hay đối thủ |
@@ -154,3 +154,4 @@ Chọn cách an toàn nhất, ghi vào "Nhật ký" rồi làm tiếp. Bị kẹ
 - Phase 6: người chơi không có vệt đèn hậu vì vệt này che mặt đường ngay trước camera; xe khác vẫn có.
 - Phase 3, 4, 5: bỏ qua vì máy chưa có Blender, đúng theo phần "Bạn cần cài". Xe, người, cây và nhà vẫn là khối đơn giản của v1.
 - Phase 7: mới kiểm tra bộ nhớ khi đổi chặng, chạy thật và cập nhật README. Phần tối ưu và nghiệm thu chờ model mới.
+- Phase 3: đã có Blender 5.3.1. Phiên này không có công cụ MCP `blender` (dù cổng 9876 đang mở), nên dựng bằng `blender --background --python` như phương án dự phòng. Thay vật liệu tên `Tint` bằng ô đánh dấu trong uv.y, để mỗi phần thân chỉ tốn một lệnh vẽ. Mỗi chặng gộp lưới riêng nên không cần loại trừ tài sản chung khi dọn bộ nhớ. Thêm `tools/studio.html` để xem gần model và `assetsInclude` trong `vite.config.ts` để test đọc được `.glb`.
