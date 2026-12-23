@@ -33,7 +33,7 @@ Mỗi phase xong khi: test cũ và mới đạt, build đạt, ảnh chụp 6 v�
 | ✅ 2. Nhà cửa và chân trời | Kính phản chiếu, tường đậm nhạt theo chiều cao, cửa sổ hông nhà, chân trời có cửa sổ | Cùng seed ra cùng thành phố | Kính thấy trời; không còn mảng tường trơn lớn |
 | ✅ 3. Đêm và mưa | Sao, trăng, quầng sáng thành phố; ánh đèn và biển hiệu hắt xuống đường | Vệt sáng không vượt giới hạn | Đường đêm và mưa có ánh màu, vẫn thấy rõ vật cản |
 | ✅ 4. Ô tô và mặt đường | Sửa ô tô, nắp cống, vết vá, mũi tên làn, sửa vạch qua đường | Kích thước lệch không quá 10% so với `VEHICLES` | Ô tô không còn chỗ hở |
-| 5. Tiệm xe và khung hình | Hình xe 3D trong tiệm, tối nhẹ bốn góc | Mua xe, đổi xe vẫn chạy | Thấy đúng xe, đúng màu trước khi mua |
+| ✅ 5. Tiệm xe và khung hình | Hình xe 3D trong tiệm, tối nhẹ bốn góc | Mua xe, đổi xe vẫn chạy | Thấy đúng xe, đúng màu trước khi mua |
 | 6. Nghiệm thu | Chơi trọn 3 chặng ở 2 mức, bản `dist/` thật, đổi chặng 10 lần, file `.blend` để mở xem | Toàn bộ | Đạt mục tiêu bên dưới |
 
 **Phụ thuộc:** các phase 1 đến 5 không cần nhau. Phase 6 làm cuối.

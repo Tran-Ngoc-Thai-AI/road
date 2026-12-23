@@ -3,6 +3,8 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--muc); color: var(--kem); }
 canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+/* tối nhẹ bốn góc để mắt dồn vào giữa đường */
+#ui::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, #0000 60%, #0c061f66 115%); }
 
 .hud { position: absolute; inset: 0; padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left)); font-weight: 800; text-shadow: 0 2px 0 #0008; }
 .hud > div { position: absolute; }
@@ -38,6 +40,7 @@ h2 { font-size: 46px; color: var(--vang); text-shadow: 0 3px 0 var(--do); }
 .card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 190px; padding: 18px; border: 0; border-radius: 6px; text-align: left; color: var(--muc); background: var(--kem); border-top: 12px solid var(--mau, var(--do)); font: inherit; }
 .card.morning { --mau: #f0a83a; } .card.rain { --mau: #5f8296; } .card.night { --mau: #6a35b8; } .card.bike { --mau: var(--xe); }
 .card strong { font-size: clamp(19px, 2.1vw, 28px); font-weight: 900; line-height: 1.15; }
+.card.bike img { width: calc(100% + 36px); height: auto; margin: -18px -18px 4px; }
 .card span { line-height: 1.4; } .card small { font-weight: 700; }
 .card > b, .card > button { margin-top: auto; } .card > b { color: #a81d16; }
 .card:disabled { opacity: .62; }
@@ -59,6 +62,7 @@ button:focus-visible { outline: 4px solid var(--vang); outline-offset: 3px; }
 @media (max-height: 480px) {
   .screen { gap: 10px; padding-top: 12px; padding-bottom: 12px; } h1 { font-size: 34px; } h2 { font-size: 30px; }
   .card { min-height: 0; padding: 10px 12px; gap: 4px; border-top-width: 7px; font-size: 13px; } .card strong { font-size: 18px; }
+  .card.bike img { width: calc(100% + 24px); height: 72px; margin: -10px -12px 0; object-fit: contain; background: #e2c998; } .card.bike > span { display: none; }
   .acts { grid-template-columns: 1fr 1fr; gap: 8px; }
   .panel { padding: 14px 22px; gap: 7px; width: min(560px, 100%); } .stats { font-size: 12px; gap: 2px; }
 }

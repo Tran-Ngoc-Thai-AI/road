@@ -113,12 +113,13 @@ export const homeHtml = (s: Save, high: boolean) => `
   </footer>`;
 
 const stat = (label: string, v: number) => `<label>${label}<span class="bar"><i class="stamina" style="width:${Math.round(v * 100)}%"></i></span></label>`;
-export const shopHtml = (s: Save) => `
+export const shopHtml = (s: Save, photos: Record<string, string>) => `
   <header><h1>Tiệm xe</h1>${wallet(s)}</header>
   <section class="cards">${BIKES.map((b) => {
     const owned = s.bikes.includes(b.id), riding = s.bike === b.id;
     const top = BIKES.at(-1)!;
     return `<div class="card bike" style="--xe:#${b.color.toString(16).padStart(6, '0')}">
+      <img src="${photos[b.id]}" alt="" width="640" height="400">
       <strong>${b.name}</strong><span>${b.desc}</span>
       <div class="stats">${stat('Tốc độ', b.vmax / top.vmax)}${stat('Tăng tốc', b.accel / top.accel)}${stat('Độ bám', b.grip / top.grip)}${stat('Độ bền', b.durability / top.durability)}</div>
       ${riding ? '<button disabled>Đang chạy</button>' : owned ? `<button data-act="ride:${b.id}">Lấy xe này</button>`

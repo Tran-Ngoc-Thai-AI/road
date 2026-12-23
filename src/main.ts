@@ -5,6 +5,7 @@ import { BIKES, DT, RACES } from './data';
 import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
 import { bindKeyboard, controls } from './input';
 import { loadAssets } from './render/assets';
+import { bikePhotos } from './render/photo';
 import { RaceView } from './render/view';
 import { buyBike, loadSave, type Save, settle, storeSave } from './save';
 import { autopilot } from './sim/ai';
@@ -82,9 +83,16 @@ function demo() {
   if (mode !== 'menu') { mode = 'menu'; load(0, 7); st.time = 0; st.cops = []; }
 }
 
+let photos: Record<string, string> | undefined;
+/** Ảnh các xe, chụp một lần khi mở tiệm lần đầu. */
+function shopPhotos() {
+  if (!photos) { photos = bikePhotos(renderer, view!.scene.environment); resize(); }
+  return photos;
+}
+
 const actions: Record<string, (arg: string) => void> = {
   home: () => { demo(); showScreen('home', homeHtml(save, high), actions); },
-  shop: () => { demo(); showScreen('shop', shopHtml(save), actions); },
+  shop: () => { demo(); showScreen('shop', shopHtml(save, shopPhotos()), actions); },
   race: (i) => startRace(Number(i)),
   retry: () => startRace(raceIndex),
   resume: () => { hideScreen(); controls.clear(); resumeAudio(); mode = 'race'; },
