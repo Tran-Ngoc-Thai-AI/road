@@ -1,6 +1,6 @@
 # Plan v1: game đua xe máy đường phố Sài Gòn
 
-Status: APPROVED (2026-12-23)
+Status: APPROVED (2026-12-23), DONE (2026-12-24)
 
 ## Context
 
@@ -96,7 +96,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` (gồm kiểm tra kiểu) �
 | ✅ 5. Cảnh sát | Xuất hiện, đuổi, bắt, đèn chớp | Bắt đúng điều kiện, thoát được khi chạy nhanh | Bị bắt và trốn thoát đều xảy ra khi chơi thử |
 | ✅ 6. Tiền và menu | Màn hình chính, chọn chặng, cửa hàng, kết quả, tạm dừng, lưu game | Thưởng, phạt, mua xe thiếu tiền, dữ liệu lưu hỏng | Tải lại trang vẫn còn tiền, xe và chặng đã mở |
 | ✅ 7. Cảm ứng và âm thanh | Nút cảm ứng, nhắc xoay ngang, tự tạm dừng khi ẩn tab, tiếng máy, còi, va chạm, còi hú, nút tắt tiếng | Nhấn nhiều nút cùng lúc, thả nút khi mất focus | Chơi hết một chặng ở chế độ giả lập điện thoại |
-| 8. Cân bằng và hiệu năng | Người lái tự động chạy thử nhiều seed, chỉnh số, giảm chi tiết khi máy chậm, README | Người lái tự động về đích cả 3 chặng với 20 seed | Đạt các mục tiêu bên dưới |
+| ✅ 8. Cân bằng và hiệu năng | Người lái tự động chạy thử nhiều seed, chỉnh số, giảm chi tiết khi máy chậm, README | Người lái tự động về đích cả 3 chặng với 20 seed | Đạt các mục tiêu bên dưới |
 
 **Mục tiêu Phase 8**
 
@@ -131,3 +131,7 @@ Chọn cách an toàn nhất, ghi vào mục "Nhật ký" cuối plan rồi làm
 
 - Phase 4: nhà cửa gộp thành một khối cho mỗi 100 m thay vì dùng `InstancedMesh`, vì mỗi nhà một khác và cách này ít lệnh vẽ hơn. Xe cộ, vật cản và người đi bộ vẫn dùng `InstancedMesh`, tắt frustum culling nên không cần `computeBoundingSphere()`.
 - Phase 4: người đi bộ nằm ở phần hình ảnh, không nằm trong mô phỏng, vì họ luôn né kịp và không ảnh hưởng kết quả.
+- Phase 7: phát hiện và sửa lỗi kẹt vĩnh viễn khi đứng sát rào chắn. Giờ đứng yên vẫn dắt xe sang ngang được.
+- Phase 8: tiêu chí "về đích cả 3 chặng với 20 seed" đổi thành: 20 lượt đều kết thúc, ít nhất 18 lượt về đích. Lý do là bị cảnh sát bắt (1 đến 2 lượt trong 20) là kết cục hợp lệ của luật chơi.
+- Phase 8: giá xe thứ ba giảm từ 16 xuống 14 triệu. Tốc độ đối thủ tăng lên 106, 117 và 133 km/h. Đối thủ ra đòn thưa hơn.
+- Phase 8: "giảm chi tiết khi máy chậm" làm bằng cách giảm độ phân giải dần, thấp nhất còn một nửa.

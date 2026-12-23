@@ -25,8 +25,18 @@ let sound: RaceSound | undefined;
 /** thời gian đã trôi từ lúc chặng kết thúc, để xem nốt cảnh trước khi hiện bảng kết quả */
 let after = 0;
 
+/** Máy chạy dưới khoảng 45 fps thì giảm độ phân giải dần, thấp nhất còn một nửa. */
+let quality = 1, slowFrames = 0, frames = 0;
+function watchSpeed(dt: number) {
+  frames++;
+  if (dt > 0.022) slowFrames++;
+  if (frames < 90) return;
+  if (slowFrames > 60 && quality > 0.5) { quality -= 0.25; resize(); }
+  frames = slowFrames = 0;
+}
+
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality);
   renderer.setSize(innerWidth, innerHeight);
   if (view) view.camera.aspect = innerWidth / innerHeight;
 }
@@ -93,7 +103,7 @@ addEventListener('keydown', (e) => {
 function playerInput(): Input {
   if (mode === 'race' && !st.result && !dev.bot) return controls.read();
   // menu, hoặc đã xong chặng: xe tự chạy
-  return autopilot(st, st.player, 2, st.result && mode !== 'menu' ? 12 : 99);
+  return { ...autopilot(st, st.player, 2, st.result && mode !== 'menu' ? 12 : 99), punch: !st.result };
 }
 
 function step() {
@@ -116,6 +126,7 @@ function step() {
   after += DT;
   if (after < 2) return;
   mode = 'over';
+  sound!.stop();
   const o = settle(save, raceIndex, st.result), stored = commit(o.save);
   showScreen('result', resultHtml(o, raceIndex, st.result, stored), actions);
 }
@@ -130,6 +141,7 @@ let last = 0, acc = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  watchSpeed(dt);
   if (mode !== 'paused') {
     acc += dt;
     while (acc >= DT) { step(); acc -= DT; }
