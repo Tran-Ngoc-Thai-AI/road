@@ -39,9 +39,9 @@ Chơi mạng, bảng xếp hạng, tài khoản, cướp vũ khí, nhiều cấp
 
 | Chặng | Độ dài | Đặc điểm |
 |---|---|---|
-| ✅ 1. Sáng Chợ Lớn | 3 km | Đường rộng, ít cua, 1 cảnh sát ở nửa sau |
-| ✅ 2. Chiều mưa Bình Thạnh | 4 km | Đường trơn, có cầu, 1 cảnh sát |
-| ✅ 3. Đêm Sài Gòn | 5 km | Xe đông, cua gắt, 2 cảnh sát |
+| 1. Sáng Chợ Lớn | 3 km | Đường rộng, ít cua, 1 cảnh sát ở nửa sau |
+| 2. Chiều mưa Bình Thạnh | 4 km | Đường trơn, có cầu, 1 cảnh sát |
+| 3. Đêm Sài Gòn | 5 km | Xe đông, cua gắt, 2 cảnh sát |
 
 **Điều khiển**
 
