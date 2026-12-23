@@ -152,8 +152,8 @@ def shade(groups, rays=20, reach=0.28, strength=0.75):
                 k = 1 - strength * min(1, hit / rays * 1.5); c = v[p.col]
                 v[p.col] = (c[0] * k, c[1] * k, c[2] * k, 1)
 
-def export(file, parts):
-    """parts: [(Part, vị trí node)]. Mỗi Part thành một node cùng tên."""
+def export(file, parts, far=0.12):
+    """parts: [(Part, vị trí node)]. Mỗi Part thành một node cùng tên, kèm bản <tên>_far giảm tam giác để dùng ở xa."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mat = bpy.data.materials.new('Model'); tris = {}
     for p, at in parts:
@@ -163,6 +163,12 @@ def export(file, parts):
         me.color_attributes.render_color_index = me.color_attributes.active_color_index = 0  # thiếu dòng này thì COLOR_0 toàn trắng
         ob = bpy.data.objects.new(p.name, me); ob.location = V(at) + p.pivot
         bpy.context.scene.collection.objects.link(ob); tris[p.name] = len(me.polygons)
+        if far:
+            low = bpy.data.objects.new(p.name + '_far', me.copy()); low.location = ob.location
+            bpy.context.scene.collection.objects.link(low)
+            m = low.modifiers.new('d', 'DECIMATE'); m.ratio = far
+            low.data = bpy.data.meshes.new_from_object(low.evaluated_get(bpy.context.evaluated_depsgraph_get())); low.modifiers.clear()
+            low.data.color_attributes.render_color_index = 0
     os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, file)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_yup=True, export_skins=False, export_morph=False)
     print('EXPORT', file, os.path.getsize(path) // 1024, 'KB', tris)

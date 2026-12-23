@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Xem gần model khi chạy dev server: /tools/studio.html?view=back|front -->
+<!-- Xem gần model khi chạy dev server: /tools/studio.html?view=back|front, thêm &set=street để xem xe cộ và vật cản -->
 <style>body { margin: 0 } canvas { display: block }</style>
 <script type="module">
   import * as THREE from 'three';
-  import { loadAssets, textures } from '/src/render/assets.ts';
-  import { RiderModel } from '/src/render/models.ts';
+  import { loadAssets, MODEL, textures } from '/src/render/assets.ts';
+  import { dress, hazardGeometry, RiderModel, vehicleGeometry } from '/src/render/models.ts';
   await loadAssets();
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene();
   r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true;
@@ -25,7 +25,16 @@
     ['So', (m) => m.poseFall(0.12, 1)], ['Con', (m) => m.poseFall(0.4, 1.6)], ['Cub', (m) => m.poseFall(0.8, 3)],
   ];
   const colors = [[0x3f9c8f, 0xf0ead8, 0xd8322a], [0xc8342b, 0x3a9a58, 0xf0ead8], [0x2450c8, 0xf2c230, 0x2f6fd0]];
-  poses.forEach(([frame, pose, cop], i) => {
+  const street = new URLSearchParams(location.search).get('set') === 'street';
+  const paintAll = (g, c) => { const im = new THREE.InstancedMesh(g, MODEL, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.setColorAt(0, new THREE.Color(c)); im.castShadow = im.receiveShadow = true; return im; };
+  if (street) [
+    ['moto', -7, 3.5, 0xd8322a], ['load', -4.6, 3.5, 0x59b8c4], ['bagac', -1.8, 3.5, 0x2f6fd0], ['car', 1.8, 3, 0xf2c230], ['bus', 6, 0, 0x3a9a58],
+    ['pothole', -7.6, 0], ['barrier', -5, 0], ['banhmi', -2, -0.4], ['cafe', 1.2, -1.2], ['stall', -7, -4], ['WalkerA', -3.4, -4, 0xe35d9a], ['WalkerB', -1.8, -4, 0x8a4fb0], ['Yoke', 0.6, -4.4, 0x6fae3a],
+  ].forEach(([n, x, z, c = 0xffffff]) => {
+    const g = n === 'moto' || n === 'load' || n === 'bagac' || n === 'car' || n === 'bus' ? vehicleGeometry(n, false) : /^[A-Z]/.test(n) ? dress([...(n === 'Yoke' ? [['WalkerB', 0, 0, 0]] : []), [n, 0, 0, 0], ['WalkLeg', -0.085, 0.79, 0], ['WalkLeg', 0.085, 0.79, 0]], {}) : hazardGeometry(n, false);
+    const im = paintAll(g, c); im.position.set(x, 0, z); im.rotation.y = front ? Math.PI - 0.6 : 0.5; scene.add(im);
+  });
+  else poses.forEach(([frame, pose, cop], i) => {
     const [body, shirt, helmet] = cop ? [0xf4f4f4, 0x27407a, 0xf4f4f4] : colors[i % 3];
     const m = new RiderModel(frame, { body, shirt, helmet }, i === 1 ? 'NonLa' : 'Helmet', i % 2 === 0, cop);
     m.poseRide(0, 0); pose(m);
@@ -33,5 +42,6 @@
     m.root.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(m.root);
   });
   const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100); cam.position.set(0, 7, 13.5); cam.lookAt(0, 0.4, 0.2);
+  if (street) { cam.position.set(0, 9.5, 21); cam.lookAt(0, 0.6, -0.4); }
   r.render(scene, cam); document.title = 'xong';
 </script>

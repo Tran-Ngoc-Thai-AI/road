@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const TEXTURES = ['road', 'road_n', 'walk', 'walk_n', 'wall', 'wall_n', 'wet', 'sky-morning', 'sky-rain'] as const;
 export const textures = {} as Record<(typeof TEXTURES)[number], THREE.Texture>;
 
-export const MODELS = ['riders'] as const;
+export const MODELS = ['riders', 'street'] as const;
 /** Mọi node trong các file .glb, tra theo tên. Script dựng: tools/blender. */
 export const models: Record<string, { geometry: THREE.BufferGeometry; position: THREE.Vector3 }> = {};
 
@@ -25,6 +25,10 @@ export const MODEL = new THREE.MeshStandardMaterial({
   vertexColors: true, roughness: 1, metalness: 1, roughnessMap: surface, metalnessMap: surface,
   emissive: 0xffffff, emissiveMap: lookup(([, , c]) => [c >> 16, (c >> 8) & 255, c & 255]),
 });
+// màu riêng của từng bản sao chỉ nhuộm phần được phép đổi màu (uv.y khác ô đầu)
+MODEL.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('instanceColor.rgb', '( uv.y > 0.25 ? instanceColor.rgb : vec3( 1.0 ) )'));
+};
 
 export function readModel(scene: THREE.Object3D) {
   scene.traverse((o) => {

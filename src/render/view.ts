@@ -4,7 +4,7 @@ import type { RaceState, Rider } from '../sim/race';
 import { MODEL, textures } from './assets';
 import { buildCity, buildSkyline, THEMES } from './city';
 import { Effects } from './effects';
-import { beacon, type Frame, hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
+import { beacon, type Frame, hazardGeometry, RiderModel, vehicleGeometry } from './models';
 import { Walkers } from './walkers';
 
 const lerp = THREE.MathUtils.lerp;
@@ -15,19 +15,23 @@ const SHADOW_R = 45, SHADOW_MAP = 2048;
 
 const FRAMES: Frame[] = ['So', 'Con', 'Cub'];
 
-type Fleet = { tinted: THREE.InstancedMesh; fixed: THREE.InstancedMesh };
+/** Cùng một vật ở hai mức chi tiết. */
+type Lod = { near: THREE.InstancedMesh; far: THREE.InstancedMesh };
+/** độ sáng đèn xe */
+const LAMPS = { morning: 0.7, rain: 1.6, night: 2.4 };
 
 /** Dựng cảnh cho một chặng và vẽ trạng thái mô phỏng. */
 export class RaceView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(65, 1, 0.1, 900);
-  private fleet = {} as Record<VehicleType, Fleet>;
-  private hazardMeshes: THREE.InstancedMesh[] = [];
+  private fleet = {} as Record<VehicleType, Lod>;
+  private hazards = {} as Record<HazardType, Lod>;
+  /** xa hơn mức này (m) thì dùng model ít tam giác, không đổ bóng */
+  private near: number;
   private models: { rider: Rider; model: RiderModel }[] = [];
   private skyline: THREE.Mesh;
   private walkers: Walkers;
   private shadows: THREE.InstancedMesh;
-  private lamps?: THREE.InstancedMesh;
   private trails?: THREE.InstancedMesh;
   private effects: Effects;
   private stamina: number;
@@ -49,6 +53,8 @@ export class RaceView {
 
   constructor(private st: RaceState, renderer: THREE.WebGLRenderer, high: boolean) {
     const theme = THEMES[st.def.time];
+    this.near = high ? 32 : 15;
+    MODEL.emissiveIntensity = LAMPS[st.def.time];
     const backdrop = st.def.time === 'night' ? sky(theme.top, theme.horizon, theme.ground) : textures[`sky-${st.def.time}`], pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.background = backdrop;
     this.env = pmrem.fromEquirectangular(backdrop);
@@ -65,7 +71,7 @@ export class RaceView {
     Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 1, far: 260 });
     sun.shadow.bias = -0.0013;
     this.skyline = buildSkyline(st.def);
-    this.walkers = new Walkers(st);
+    this.walkers = new Walkers(st, this.near);
     this.effects = new Effects(st, blob());
     this.stamina = st.player.stamina;
     this.scene.add(sun, sun.target, buildCity(st.def, st.track), this.skyline, this.walkers.group, this.effects.group);
@@ -73,23 +79,14 @@ export class RaceView {
     this.shadows = this.instanced(new THREE.PlaneGeometry(1.5, 1.4).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0, map: blob(), transparent: true, opacity: high ? 0.55 : 0.75, depthWrite: false }), st.def.traffic + 12);
     if (st.def.time !== 'morning') {
-      const lamps = [new THREE.PlaneGeometry(0.5, 0.16).rotateY(Math.PI).translate(0, 0.8, -0.5), new THREE.PlaneGeometry(0.5, 0.12).translate(0, 0.8, 0.5)];
-      this.lamps = this.instanced(merge(lamps.map((g, i) => paint(g, i ? 0xff2a1a : 0xfff2c0))), new THREE.MeshBasicMaterial({ vertexColors: true }), st.def.traffic);
       this.trails = this.instanced(trailGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), st.def.traffic + 12);
       this.beam = new THREE.SpotLight(0xffeebb, st.def.time === 'night' ? 30 : 8, 45, 0.5, 0.7, 0.3);
       this.scene.add(this.beam, this.beam.target);
     }
     if (st.def.time === 'rain') { this.rain = rainLines(); this.scene.add(this.rain); }
 
-    for (const type of Object.keys(VEHICLES) as VehicleType[]) {
-      const g = vehicleGeometry(type);
-      this.fleet[type] = { tinted: this.instanced(g.tinted, LIT, st.def.traffic), fixed: this.instanced(g.fixed, LIT, st.def.traffic) };
-    }
-    for (const type of Object.keys(HAZARDS) as HazardType[]) {
-      const im = this.instanced(hazardGeometry(type), LIT, 60);
-      im.userData.type = type;
-      this.hazardMeshes.push(im);
-    }
+    for (const type of Object.keys(VEHICLES) as VehicleType[]) this.fleet[type] = this.lod((far) => vehicleGeometry(type, far), st.def.traffic);
+    for (const type of Object.keys(HAZARDS) as HazardType[]) this.hazards[type] = this.lod((far) => hazardGeometry(type, far), 60);
     this.models.push({ rider: st.player, model: new RiderModel(({ cub: 'Cub', so: 'So', con: 'Con' } as Record<string, Frame>)[st.player.bike.id], { body: st.player.bike.color, shirt: 0xf0ead8, helmet: 0xd8322a }, 'Helmet', true) });
     st.rivals.forEach((rider, i) => this.models.push({ rider, model: new RiderModel(FRAMES[i % 3], { body: RIVALS[i].helmet, shirt: RIVALS[i].shirt, helmet: RIVALS[i].helmet }, i === 1 ? 'NonLa' : 'Helmet', i % 2 === 0) }));
     for (const { rider } of st.cops) {
@@ -109,9 +106,23 @@ export class RaceView {
     const im = new THREE.InstancedMesh(geo, mat, max);
     im.frustumCulled = false; // vật luôn ở quanh người chơi, khỏi tính lại khung bao mỗi khung hình
     im.count = 0;
-    im.castShadow = im.receiveShadow = mat === LIT;
+    im.castShadow = im.receiveShadow = mat === MODEL;
     this.scene.add(im);
     return im;
+  }
+
+  private lod(build: (far: boolean) => THREE.BufferGeometry, max: number): Lod {
+    const near = this.instanced(build(false), MODEL, max), far = this.instanced(build(true), MODEL, max);
+    far.castShadow = false;
+    return { near, far };
+  }
+
+  /** Thêm một bản sao, tự chọn mức chi tiết theo khoảng cách dọc đường. */
+  private put(lod: Lod, rel: number, m: THREE.Matrix4, color?: THREE.Color) {
+    const im = Math.abs(rel) < this.near ? lod.near : lod.far;
+    if (im.count >= im.instanceMatrix.count) return;
+    if (color) im.setColorAt(im.count, color);
+    im.setMatrixAt(im.count++, m);
   }
 
   private matrix(s: number, x: number, flip: boolean, y = 0, scale = this.one) {
@@ -129,6 +140,7 @@ export class RaceView {
     model.root.position.set(p.x, p.y + curb, p.z);
     model.root.rotation.set(Math.atan(p.grade), -p.heading, 0, 'YXZ');
     model.roll(s);
+    model.setFar(rel > this.near && r.down <= 0);
     if (r.down > 0) model.poseFall(1 - r.down / FALL_TIME, r.thrown);
     else {
       model.poseRide(THREE.MathUtils.clamp(-r.vx * 0.055 - p.curve * r.v * r.v * 0.02, -0.6, 0.6), Math.sin(this.st.time * 38) * 0.012 * Math.min(1, r.v / 10));
@@ -141,9 +153,10 @@ export class RaceView {
 
   update(alpha: number) {
     const { st, camera } = this, { track, player: r } = st;
-    for (const f of Object.values(this.fleet)) f.tinted.count = f.fixed.count = 0;
+    const lods = [...Object.values(this.fleet), ...Object.values(this.hazards)];
+    for (const { near, far } of lods) near.count = far.count = 0;
     this.shadows.count = 0;
-    let n = 0, t = 0;
+    let t = 0;
     // vệt đèn hậu dài theo tốc độ; người chơi không có để khỏi che đường
     const trail = (s: number, x: number, v: number, back: number, wid: number, flip: boolean) => {
       if (this.trails && v > 5) this.trails.setMatrixAt(t++, this.matrix(s - (flip ? -back : back), x, flip, 0.76, this.size.set(wid, 1, v * 0.05)));
@@ -151,31 +164,19 @@ export class RaceView {
     const shadow = (s: number, x: number, wid: number, len: number) =>
       this.shadows.setMatrixAt(this.shadows.count++, this.matrix(s, x, false, 0.035, this.size.set(wid * 1.5, 1, len * 1.15)));
     for (const v of st.vehicles) {
-      const f = this.fleet[v.type], i = f.fixed.count++;
-      f.tinted.count = f.fixed.count;
-      const m = this.matrix(lerp(v.ps, v.s, alpha), lerp(v.px, v.x, alpha), v.cruise < 0);
-      f.fixed.setMatrixAt(i, m);
-      f.tinted.setMatrixAt(i, m);
       const d = VEHICLES[v.type], vs = lerp(v.ps, v.s, alpha), vx = lerp(v.px, v.x, alpha);
-      if (this.lamps) this.lamps.setMatrixAt(n, this.matrix(vs, vx, v.cruise < 0, 0, this.size.set(d.wid, 1, d.len + 0.12)));
-      n++;
+      this.put(this.fleet[v.type], vs - r.s, this.matrix(vs, vx, v.cruise < 0), TINTS[Math.floor(v.tint * TINTS.length)]);
       trail(vs, vx, v.v, d.len / 2, d.wid * 0.7, v.cruise < 0);
       shadow(vs, vx, d.wid, d.len);
-      f.tinted.setColorAt(i, TINTS[Math.floor(v.tint * TINTS.length)]);
     }
-    for (const f of Object.values(this.fleet)) {
-      f.fixed.instanceMatrix.needsUpdate = f.tinted.instanceMatrix.needsUpdate = true;
-      if (f.tinted.instanceColor) f.tinted.instanceColor.needsUpdate = true;
+    for (const h of st.hazards) {
+      if (h.s < r.s - 20 || h.s > r.s + 330) continue;
+      this.put(this.hazards[h.type], h.s - r.s, this.matrix(h.s, h.x, false, Math.abs(h.x) > track.halfWidth ? 0.12 : 0));
     }
-    for (const im of this.hazardMeshes) {
-      im.count = 0;
-      for (const h of st.hazards) {
-        if (h.type !== im.userData.type || h.s < r.s - 20 || h.s > r.s + 330 || im.count >= 60) continue;
-        im.setMatrixAt(im.count++, this.matrix(h.s, h.x, false, Math.abs(h.x) > track.halfWidth ? 0.12 : 0));
-      }
+    for (const im of lods.flatMap((l) => [l.near, l.far])) {
       im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
-    if (this.lamps) { this.lamps.count = n; this.lamps.instanceMatrix.needsUpdate = true; }
     for (const { rider, model } of this.models) {
       this.poseRider(model, rider, alpha);
       if (model.root.visible && rider.down === 0 && rider !== r) trail(lerp(rider.ps, rider.s, alpha), lerp(rider.px, rider.x, alpha), rider.v, 0.8, 0.2, false);
@@ -224,13 +225,13 @@ export class RaceView {
     position.copy(target.position).addScaledVector(dir, 130);
   }
 
-  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (LIT, MODEL, ảnh biển hiệu) được giữ lại. */
+  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (MODEL, ảnh biển hiệu) được giữ lại. */
   dispose() {
     this.scene.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
       if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) {
         o.geometry.dispose();
-        if (o.material !== LIT && o.material !== MODEL) o.material.dispose();
+        if (o.material !== MODEL) o.material.dispose();
       }
     });
     if (this.scene.background instanceof THREE.CanvasTexture) this.scene.background.dispose();

@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import doc from '../docs/assets.md?raw';
-import { Box3 } from 'three';
+import { Box3, type BufferGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HAZARDS, type HazardType, VEHICLES, type VehicleType } from '../src/data';
+import { hazardGeometry, vehicleGeometry } from '../src/render/models';
 import { MODELS, models, readModel, TEXTURES } from '../src/render/assets';
 
 const files = Object.keys(import.meta.glob('../public/assets/**/*')).map((f) => f.replace('../public/assets/', ''));
@@ -46,4 +48,37 @@ test('xe máy và tay đua đủ node, đúng cỡ, không quá nặng', async (
   expect(models.NonLa && models.Cop).toBeTruthy();
   // balô màu tối: màu đỉnh phải được xuất đúng, không phải kênh trắng mặc định của Blender
   expect(Math.max(...models.Pack.geometry.getAttribute('color').array.slice(0, 300))).toBeLessThan(0.2);
+});
+
+test('xe cộ và vật cản có cỡ khớp với vùng va chạm trong luật chơi', async () => {
+  await load('riders');
+  await load('street');
+  // chỉ đo phần thấp: gương, dù và mái che ở trên đầu không tính va chạm
+  const size = (g: BufferGeometry) => {
+    const b = new Box3(), p = g.getAttribute('position'), v = new Vector3();
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.15) b.expandByPoint(v.fromBufferAttribute(p, i));
+    expect(b.min.y).toBeGreaterThan(-0.02);
+    return b.getSize(new Vector3());
+  };
+  for (const far of [false, true]) {
+    for (const [type, d] of Object.entries(VEHICLES)) {
+      const s = size(vehicleGeometry(type as VehicleType, far));
+      expect(Math.abs(s.x / d.wid - 1), `${type} rộng ${s.x}`).toBeLessThan(0.1);
+      expect(Math.abs(s.z / d.len - 1), `${type} dài ${s.z}`).toBeLessThan(0.1);
+    }
+    for (const [type, d] of Object.entries(HAZARDS)) {
+      const s = size(hazardGeometry(type as HazardType, far));
+      expect(Math.abs(s.x / d.wid - 1), `${type} rộng ${s.x}`).toBeLessThan(0.1);
+      expect(Math.abs(s.z / d.len - 1), `${type} dài ${s.z}`).toBeLessThan(0.1);
+    }
+  }
+});
+test('model ở xa nhẹ hơn nhiều so với ở gần', async () => {
+  await load('riders');
+  await load('street');
+  const n = (g: BufferGeometry) => g.index!.count / 3;
+  for (const type of Object.keys(VEHICLES) as VehicleType[]) {
+    expect(n(vehicleGeometry(type, false)), type).toBeLessThan(18_000);
+    expect(n(vehicleGeometry(type, true)), type).toBeLessThan(4_500);
+  }
 });

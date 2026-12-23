@@ -13,7 +13,8 @@ Giấy phép CC0: dùng tự do, không bắt buộc ghi nguồn. Poly Haven: ht
 | `textures/sky-rain.webp` | https://polyhaven.com/a/overcast_soil_puresky | CC0 |
 | `textures/wet.webp` | Tự tạo bằng `tools/textures/build.py` | Của dự án |
 | `models/riders.glb` | Tự dựng bằng `tools/blender/riders.py` | Của dự án |
+| `models/street.glb` | Tự dựng bằng `tools/blender/street.py` | Của dự án |
 
 Dựng lại toàn bộ texture: `python tools/textures/build.py <thư mục tạm>`, cần Pillow và numpy.
 
-Dựng lại model: `blender --background --factory-startup --python tools/blender/riders.py`, đã chạy với Blender 5.3.1.
+Dựng lại model: `blender --background --factory-startup --python tools/blender/<tên>.py`, đã chạy với Blender 5.3.1.
