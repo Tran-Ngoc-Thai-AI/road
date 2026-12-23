@@ -26,6 +26,7 @@ class Part:
         self.name, self.pivot, self.bm = name, V(pivot), bmesh.new()
         self.col = self.bm.verts.layers.float_color.new('Color')
         self.uv = self.bm.loops.layers.uv.new('UVMap')
+        self.nrm = self.bm.verts.layers.float_vector.new('soft')  # hướng sáng tự đặt cho lá, 0 là theo mặt lưới
 
     def _add(self, src, color, finish, tint, sharp=40):
         bmesh.ops.recalc_face_normals(src, faces=src.faces)
@@ -66,6 +67,17 @@ class Part:
             for v in b.verts: v.co *= 1 + lump * noise.noise(v.co * 2.6 + Vector(at) * 3.1)
         for v in b.verts: v.co = Vector((v.co.x * r * scale[0], v.co.y * r * scale[2], v.co.z * r * scale[1])) + V(at)
         return self._add(b, color, finish, tint, 60 if lump else 40)
+
+    def leaf(self, at, out, size, color, soft, rnd, tint='body', wide=0.62):
+        """Một chiếc lá hình thoi gập nhẹ ở gân giữa, quay mặt theo out (hệ game). soft: hướng sáng, để cả tán sáng tối liền mạch."""
+        n = (V(out).normalized() + Vector((rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(-0.35, 0.5)))).normalized()
+        a = n.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 0.6)))).normalized(); b = n.cross(a); c = V(at)
+        rgb, soft = linear(color), V(soft).normalized()
+        vs = [self.bm.verts.new(p) for p in (c - a * size, c - b * size * wide - n * size * 0.16, c + a * size, c + b * size * wide - n * size * 0.16)]
+        for v in vs: v[self.col] = (*rgb, 1); v[self.nrm] = soft
+        for tri in ((0, 1, 2), (0, 2, 3)):
+            f = self.bm.faces.new([vs[i] for i in tri]); f.smooth = True
+            for l in f.loops: l[self.uv].uv = (0.5 / len(FINISH), 1 - (TINT.index(tint) + 0.5) / len(TINT))
 
     def loft(self, pts, color, finish='plastic', tint='fixed', n=12, e=2.0, sub=0, cap=True, closed=False, sharp=50):
         """Vỏ trơn qua các mặt cắt (x, y, z, nửa rộng, nửa cao). e lớn thì mặt cắt vuông hơn; sub thêm mặt cắt nội suy."""
@@ -148,7 +160,8 @@ def shade(groups, rays=20, reach=0.28, strength=0.75):
         for p, off in group:
             p.bm.normal_update()
             for v in p.bm.verts:
-                q = v.normal.to_track_quat('Z', 'Y'); o = v.co + V(off) + v.normal * 0.004; hit = 0.0
+                n = v[p.nrm] if v[p.nrm].length > 0.5 else v.normal
+                q = n.to_track_quat('Z', 'Y'); o = v.co + V(off) + n * 0.004; hit = 0.0
                 for d in dirs:
                     dist = tree.ray_cast(o, q @ d, reach)[3]
                     if dist is not None: hit += 1 - dist / reach
@@ -157,6 +170,9 @@ def shade(groups, rays=20, reach=0.28, strength=0.75):
 
 def to_mesh(p, name, mat):
     me = bpy.data.meshes.new(name); p.bm.to_mesh(me); me.materials.append(mat)
+    soft = [Vector(d.vector) for d in me.attributes['soft'].data]
+    if any(s.length > 0.5 for s in soft): me.normals_split_custom_set([soft[l.vertex_index] if soft[l.vertex_index].length > 0.5 else Vector(me.corner_normals[i].vector) for i, l in enumerate(me.loops)])
+    me.attributes.remove(me.attributes['soft'])
     me.color_attributes.render_color_index = me.color_attributes.active_color_index = 0  # thiếu dòng này thì COLOR_0 toàn trắng
     return me
 

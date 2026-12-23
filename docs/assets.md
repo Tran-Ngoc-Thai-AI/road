@@ -9,6 +9,7 @@ Giấy phép CC0: dùng tự do, không bắt buộc ghi nguồn. Poly Haven: ht
 | `textures/road.webp`, `textures/road_n.webp` | https://polyhaven.com/a/aerial_asphalt_01 | CC0 |
 | `textures/walk.webp`, `textures/walk_n.webp` | https://polyhaven.com/a/pavement_03 | CC0 |
 | `textures/wall.webp`, `textures/wall_n.webp` | https://polyhaven.com/a/white_plaster_02 | CC0 |
+| `textures/grass.webp`, `textures/grass_n.webp` | https://polyhaven.com/a/leafy_grass | CC0 |
 | `textures/sky-morning.webp` | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 |
 | `textures/sky-rain.webp` | https://polyhaven.com/a/overcast_soil_puresky | CC0 |
 | `textures/wet.webp` | Tự tạo bằng `tools/textures/build.py` | Của dự án |

@@ -15,7 +15,7 @@ export const THEMES = {
 
 export const CHUNK = 100;
 /** một ảnh texture phủ bao nhiêu mét */
-const TILE = { road: 8, walk: 2.4, wall: 4.5 };
+const TILE = { road: 8, walk: 2.4, wall: 4.5, grass: 3 };
 const WALLS = [0xf2d9a0, 0xe9b98a, 0xa9cfc4, 0xf3ead6, 0xd98f77, 0xbcd3e8, 0xf0c95c, 0xc8d8a8, 0xe7c3c9, 0xd8d2c4, 0x8fbcae];
 const GATES = [0x7c8b94, 0x4a5a66, 0x3f3a38, 0x9aa7a0, 0x57473c];
 const FRAMES = [0xf4f0e4, 0x2f6b58, 0x3f7f9a, 0x6b4a2a, 0x8a9aa0, 0x5d6b70];
@@ -79,15 +79,15 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
   const range = (a: number, b: number) => a + (b - a) * rng();
   const night = def.time === 'night';
   const w = track.halfWidth, edge = w + SIDEWALK, props = new Props();
-  const chunks = Array.from({ length: Math.ceil(track.total / CHUNK) }, () => ({ lit: new Quads(), road: new Quads(), walk: new Quads(), wall: new Quads(), glow: new Quads(), water: new Quads(), trim: new Quads() }));
+  const chunks = Array.from({ length: Math.ceil(track.total / CHUNK) }, () => ({ lit: new Quads(), road: new Quads(), walk: new Quads(), grass: new Quads(), wall: new Quads(), glow: new Quads(), water: new Quads(), trim: new Quads() }));
   const at = (s: number) => chunks[Math.min(chunks.length - 1, Math.max(0, Math.floor(s / CHUNK)))];
 
   /** Đèn đường cách nhau 30 m, giả ánh sáng bằng màu mặt đường. */
   const lamp = (s: number) => (night ? 0.55 + 1.5 * Math.exp(-(((s % 30) - 15) ** 2) / 45) : 1);
 
-  const strip = (kind: 'lit' | 'road' | 'walk', s: number, len: number, x0: number, x1: number, y: number, hex: number, shade = 1, y1 = y) => {
+  const strip = (kind: 'road' | 'walk' | 'grass', s: number, len: number, x0: number, x1: number, y: number, hex: number, shade = 1, y1 = y) => {
     const l0 = lamp(s), l1 = lamp(s + len);
-    const a = frameAt(track, s, 1), b = frameAt(track, s + len, 1), t = kind === 'lit' ? 1 : TILE[kind];
+    const a = frameAt(track, s, 1), b = frameAt(track, s + len, 1), t = TILE[kind];
     at(s)[kind].add(a(x0, y, 0), a(x1, y1, 0), b(x1, y1, 0), b(x0, y, 0), hex, shade * l0, [x0 / t, s / t, (x1 + y1 - y) / t, (s + len) / t], shade * l1);
   };
 
@@ -100,7 +100,8 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
       for (const k of [-1, 1]) {
         strip('walk', s, 5, k * w, k * w, 0, 0xc9c2b4, 1, 0.12);
         strip('walk', s, 5, k * w, k * edge, 0.12, zone === 'bridge' ? 0x8f8c88 : s % 10 ? 0xb39a86 : 0xa88d79);
-        if (zone !== 'bridge') strip('lit', s, 5, k * edge, k * 75, 0.05, zone === 'park' ? 0x5f9a48 : 0x8d8474);
+        if (zone === 'park') for (const [a, b] of [[0, 8], [8, 75 - edge]]) strip('grass', s, 5, k * (edge + a), k * (edge + b), 0.05, 0x7fae4e, (night ? 0.6 : 1) * (a ? 0.86 : 0.95 + rng() * 0.1));
+        else if (zone !== 'bridge') strip('walk', s, 5, k * edge, k * 75, 0.05, 0x8d8474);
       }
       if (s % 250 === 100 && zone !== 'bridge') for (let x = -w + 0.6; x < w - 0.5; x += 1.1) strip('road', s, 3, x, x + 0.6, 0.025, 0xf0f0f0);
     }
@@ -269,7 +270,11 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
         tree(rng() < 0.3 ? 'TreeFlame' : 'TreeWide', s, side, edge + range(2.5, 5), 1.1);
         tree(rng() < 0.25 ? 'Palm' : 'TreeWide', s + 4, side, edge + range(9, 24), 1.5);
         if (rng() < 0.5) props.add('Bench', s, place(s, side, edge - 0.4, 0.12, 2));
-        s += range(7, 11);
+        const step = range(7, 11);
+        for (let b = 0; b < step - 2; b += 3.05) if (rng() < 0.85) props.add('Hedge', s + b, place(s + b, side, edge + 0.4, 0.05, 1.5), 0x5f9a40);
+        for (let i = 0; i < 3; i++) { const b = range(0, step), k = range(0.8, 1.5); props.add(rng() < 0.4 ? 'BushRed' : 'Bush', s + b, place(s + b, side, edge + range(1.6, 7), 0.05, 0, [k, k, k], range(0, 6.28)), pick([0x5f9a40, 0x4f8d3a, 0x7aa84a])); }
+        for (let i = 0; i < 14; i++) { const b = range(0, step), k = range(0.7, 1.4); props.add('Tuft', s + b, place(s + b, side, edge + 0.9 + 9 * rng() ** 1.5, 0.05, 0, [k, k, k], range(0, 6.28)), pick([0x8fc04e, 0x7fae4e, 0xa5c65a])); }
+        s += step;
         continue;
       }
       const width = zone === 'tower' && rng() < 0.6 ? range(14, 22) : range(4, 5.8);
@@ -346,6 +351,7 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
   // đường ướt: vũng nước là chỗ ảnh wet có giá trị thấp, bóng như gương
   const road = standard({ map: textures.road, normalMap: textures.road_n, normalScale: wet ? flat : bump, roughness: wet ? 0.5 : 0.9, roughnessMap: wet ? textures.wet : null });
   const walk = standard({ map: textures.walk, normalMap: textures.walk_n, normalScale: wet ? flat : bump, roughness: wet ? 0.4 : 0.9 });
+  const grass = standard({ map: textures.grass, normalMap: textures.grass_n, roughness: wet ? 0.6 : 0.95 });
   const wall = standard({ map: textures.wall, normalMap: textures.wall_n, roughness: 0.9 });
   const water = standard({ normalMap: textures.road_n, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.12, metalness: 0.1 });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, map: signAtlas(), side: THREE.DoubleSide });
@@ -354,6 +360,7 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
     const trim = c.trim.mesh(lit, false);
     trims.push(trim);
     group.add(c.lit.mesh(lit, false, true), trim, c.wall.mesh(wall, true, true), c.road.mesh(road, true), c.walk.mesh(walk, true), c.glow.mesh(glow, true));
+    if (c.grass.pos.length) group.add(c.grass.mesh(grass, true));
     if (c.water.pos.length) group.add(c.water.mesh(water, true));
   }
   return { group, props, trims };

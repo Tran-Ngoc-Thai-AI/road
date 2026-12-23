@@ -57,6 +57,7 @@ def puddles(name, size=512, seed=3):
 surface('aerial_asphalt_01', 'road', 0.09)
 surface('pavement_03', 'walk', 0.13)
 surface('white_plaster_02', 'wall', 0.07)
+surface('leafy_grass', 'grass', 0.16)
 sky('kloofendal_48d_partly_cloudy_puresky', 'sky-morning', (243, 220, 180), (138, 116, 88), 1.12)
 sky('overcast_soil_puresky', 'sky-rain', (141, 154, 165), (76, 85, 96), 0.95)
 puddles('wet')

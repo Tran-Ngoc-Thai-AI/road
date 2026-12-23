@@ -10,6 +10,7 @@ type Kind = { pieces: Piece[]; near?: number; reach?: number; flat?: boolean };
  */
 const KINDS = {
   TreeTall: { pieces: one('TreeTall'), near: 45 }, TreeWide: { pieces: one('TreeWide'), near: 40 }, TreeFlame: { pieces: one('TreeFlame'), near: 25 }, Palm: { pieces: one('Palm'), near: 40 },
+  Bush: { pieces: one('Bush'), near: 25, reach: 130 }, BushRed: { pieces: one('BushRed'), near: 25, reach: 130 }, Hedge: { pieces: one('Hedge'), near: 22, reach: 200 }, Tuft: { pieces: one('Tuft'), near: 18, reach: 70, flat: true },
   Pole: { pieces: one('Pole') }, Lamp: { pieces: one('Lamp') }, Rail: { pieces: one('Rail') },
   BalconyIron: { pieces: one('BalconyIron'), near: 20, reach: 170 }, BalconyStone: { pieces: one('BalconyStone'), near: 20, reach: 170 },
   Tank: { pieces: one('Tank'), reach: 200 }, Antenna: { pieces: one('Antenna'), reach: 120, flat: true },

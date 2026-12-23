@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // Ảnh và model dùng chung cho mọi chặng, tải một lần lúc mở game. Nguồn từng file: docs/assets.md.
 
-export const TEXTURES = ['road', 'road_n', 'walk', 'walk_n', 'wall', 'wall_n', 'wet', 'sky-morning', 'sky-rain'] as const;
+export const TEXTURES = ['road', 'road_n', 'walk', 'walk_n', 'wall', 'wall_n', 'grass', 'grass_n', 'wet', 'sky-morning', 'sky-rain'] as const;
 export const textures = {} as Record<(typeof TEXTURES)[number], THREE.Texture>;
 
 export const MODELS = ['riders', 'street', 'city'] as const;

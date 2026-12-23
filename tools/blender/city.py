@@ -12,38 +12,85 @@ BARK, CONCRETE = 0x6e5a48, 0xa8a59c
 rnd = random.Random(11)
 U = rnd.uniform
 
-def crown(p, clumps, seg=11, flowers=None):
-    """Tán lá: nhiều cụm sần chồng lên nhau, cụm trên sáng hơn cụm dưới."""
-    lo, hi = min(c[1] for c in clumps), max(c[1] for c in clumps)
-    for x, y, z, r in clumps:
-        t = (y - lo) / max(0.01, hi - lo)
-        c = [int(255 * (0.62 + 0.38 * t) * k) for k in (1, 1, 0.9)]
-        p.ball(r, (x, y, z), (c[0] << 16) | (c[1] << 8) | c[2], 'cloth', 'body', scale=(1, 0.78, 1), seg=seg, lump=0.55)
-        for i in range(flowers or 0):
-            q, e = U(0, 6.28), U(0.1, 1.2)
-            p.ball(U(0.12, 0.2), (x + math.cos(q) * math.cos(e) * r * 0.98, y + math.sin(e) * r * 0.8, z + math.sin(q) * math.cos(e) * r * 0.98), rnd.choice([0xe8442a, 0xf0603a, 0xd8301e]), 'cloth', scale=(1.2, 0.7, 1.2), seg=6)
+FAR = dict(seg=6, leaves=16, size=0.5)  # tán nhìn từ xa: ít lá nhưng to
 
-def trunk(p, pts, limewash=True):
-    p.loft(pts, BARK, 'cloth', n=9, sub=2, cap=False)
+def crown(p, clumps, seg=9, flowers=0, leaves=165, size=0.2, lift=0.0):
+    """Tán lá: lõi sần tối màu, bên ngoài phủ lá. Lá trên cao sáng và ngả vàng, lá dưới thấp sẫm. seg=0 thì bỏ lõi."""
+    lo, hi = min(c[1] - c[3] for c in clumps), max(c[1] + c[3] for c in clumps); n = len(clumps)
+    cx, cy, cz = sum(c[0] for c in clumps) / n, sum(c[1] for c in clumps) / n - 0.6, sum(c[2] for c in clumps) / n
+    golden = math.pi * (3 - math.sqrt(5))
+    def tone(y, k=1.0):
+        t = max(0, min(1, (y - lo) / (hi - lo))); k *= 0.6 + 0.4 * t
+        return (int(255 * min(1, k * (0.86 + 0.14 * t))) << 16) | (int(255 * min(1, k)) << 8) | int(255 * min(1, k * 0.8))
+    for x, y, z, r in clumps:
+        if seg: p.ball(r * 0.86, (x, y, z), tone(y, 0.72), 'cloth', 'body', scale=(1, 0.78, 1), seg=seg, lump=0.35)
+        m = int(leaves * r * r)
+        for i in range(m):
+            v = 1 - 2 * (i + 0.5) / m; h = math.sqrt(1 - v * v); q = i * golden + x * 7
+            d = (h * math.cos(q), v, h * math.sin(q)); k = r * U(0.88, 1.06); at = (x + d[0] * k, y + d[1] * k * 0.8, z + d[2] * k)
+            if any((at[0] - c[0]) ** 2 + ((at[1] - c[1]) / 0.8) ** 2 + (at[2] - c[2]) ** 2 < (c[3] * 0.84) ** 2 for c in clumps if c[:3] != (x, y, z)): continue
+            soft = (d[0] * 0.6 + (at[0] - cx) * 0.45, d[1] * 0.6 + (at[1] - cy) * 0.45 + lift, d[2] * 0.6 + (at[2] - cz) * 0.45)
+            if flowers and d[1] > 0 and rnd.random() < flowers: p.leaf(at, d, size * 0.8, rnd.choice([0xe8442a, 0xf0603a, 0xd8301e, 0xf4784a]), soft, rnd, 'fixed', 0.8)
+            else: p.leaf(at, d, size * U(0.75, 1.2), tone(at[1], U(0.84, 1.1)), soft, rnd)
+
+def trunk(p, pts, limewash=True, low=False):
+    p.loft(pts, BARK, 'cloth', n=5 if low else 9, sub=0 if low else 2, cap=False)
+    if low:
+        if limewash: p.loft([(0, 0.0, 0, 0.24, 0.24), (0, 1.05, 0, 0.21, 0.21)], 0xe6e2d6, 'cloth', n=5, cap=False)
+        return
     x, y, z, r, _ = pts[0]
     for i in range(5):
         q = i * 1.257 + 0.4; p.loft([(math.cos(q) * r * 0.6, 0.3, math.sin(q) * r * 0.6, r * 0.4, r * 0.4), (math.cos(q) * r * 1.7, 0.0, math.sin(q) * r * 1.7, r * 0.22, r * 0.22)], BARK, 'cloth', n=6)
     if limewash: p.loft([(0, 0.25, 0, r * 1.06, r * 1.06), (0, 1.05, 0, r * 0.99, r * 0.99)], 0xe6e2d6, 'cloth', n=9, cap=False)
 
-def tree_tall():
+def tree_tall(low=False):
     p = Part('TreeTall')  # dáng cây dầu, cây sao: thân cao để không che biển hiệu
-    trunk(p, [(0, 0, 0, 0.21, 0.21), (0, 1.2, 0, 0.185, 0.185), (0.05, 3.2, 0.03, 0.15, 0.15), (0, 5.4, 0, 0.09, 0.09)])
-    for x, y, z in ((0.9, 5.3, 0.3), (-0.8, 5.0, 0.4), (0.1, 5.5, -0.9), (-0.3, 5.9, -0.2)): p.loft([(0.03, 3.8, 0, 0.08, 0.08), (x, y, z, 0.035, 0.035)], BARK, 'cloth', n=6)
-    crown(p, [(0, 5.2, 0, 1.3), (1.0, 5.3, 0.3, 1.0), (-1.0, 5.1, 0.35, 1.0), (0.1, 5.3, -1.05, 1.0), (0.25, 5.0, 1.05, 0.9), (0.4, 6.3, 0.2, 1.05), (-0.55, 6.2, -0.3, 1.05), (0, 7.1, 0, 0.8)])
-    p.box((1.1, 0.08, 1.1), (0, 0.0, 0), 0x5a4636, 'cloth', r=0.02, seg=1)
+    trunk(p, [(0, 0, 0, 0.21, 0.21), (0, 1.2, 0, 0.185, 0.185), (0.05, 3.2, 0.03, 0.15, 0.15), (0, 5.4, 0, 0.09, 0.09)], low=low)
+    for x, y, z in () if low else ((0.9, 5.3, 0.3), (-0.8, 5.0, 0.4), (0.1, 5.5, -0.9), (-0.3, 5.9, -0.2)): p.loft([(0.03, 3.8, 0, 0.08, 0.08), (x, y, z, 0.035, 0.035)], BARK, 'cloth', n=6)
+    crown(p, [(0, 5.2, 0, 1.3), (0.8, 5.2, 0.5, 1.1), (-0.8, 5.2, -0.4, 1.1), (0, 6.4, 0, 1.2)] if low else [(0, 5.2, 0, 1.3), (1.0, 5.3, 0.3, 1.0), (-1.0, 5.1, 0.35, 1.0), (0.1, 5.3, -1.05, 1.0), (0.25, 5.0, 1.05, 0.9), (0.4, 6.3, 0.2, 1.05), (-0.55, 6.2, -0.3, 1.05), (0, 7.1, 0, 0.8)], **(FAR if low else {}))
+    if not low: p.box((1.1, 0.08, 1.1), (0, 0.0, 0), 0x5a4636, 'cloth', r=0.02, seg=1); p.low = tree_tall(True)
     return p
 
-def tree_wide(name, flowers):
+def tree_wide(name, flowers, low=False):
     p = Part(name)  # bàng, phượng: tán rộng
-    trunk(p, [(0, 0, 0, 0.27, 0.27), (0.03, 1.2, 0, 0.22, 0.22), (0.1, 2.6, 0.05, 0.17, 0.17), (0.1, 4.0, 0, 0.1, 0.1)])
-    for i in range(6):
+    trunk(p, [(0, 0, 0, 0.27, 0.27), (0.03, 1.2, 0, 0.22, 0.22), (0.1, 2.6, 0.05, 0.17, 0.17), (0.1, 4.0, 0, 0.1, 0.1)], low=low)
+    for i in range(0 if low else 6):
         q = i * 1.047; p.loft([(0.09, 2.5, 0.03, 0.1, 0.1), (math.cos(q) * 1.1, 3.4, math.sin(q) * 1.1, 0.07, 0.07), (math.cos(q) * 2.0, 3.9, math.sin(q) * 2.0, 0.03, 0.03)], BARK, 'cloth', n=6)
-    crown(p, [(math.cos(i * 0.9) * 1.75, 3.95 + 0.25 * (i % 2), math.sin(i * 0.9) * 1.75, 1.15) for i in range(7)] + [(0, 4.5, 0, 1.4), (0.8, 5.0, 0.4, 1.0), (-0.8, 4.95, -0.3, 1.05), (0, 5.5, 0, 0.9)], flowers=flowers)
+    if low: crown(p, [(math.cos(i * 1.57) * 1.5, 4.0, math.sin(i * 1.57) * 1.5, 1.35) for i in range(4)] + [(0, 4.9, 0, 1.5)], flowers=flowers, **FAR)
+    else: crown(p, [(math.cos(i * 0.9) * 1.75, 3.95 + 0.25 * (i % 2), math.sin(i * 0.9) * 1.75, 1.15) for i in range(7)] + [(0, 4.5, 0, 1.4), (0.8, 5.0, 0.4, 1.0), (-0.8, 4.95, -0.3, 1.05), (0, 5.5, 0, 0.9)], flowers=flowers); p.low = tree_wide(name, flowers, True)
+    return p
+
+def bush(name, flowers, low=False):
+    p = Part(name)
+    if low: crown(p, [(0, 0.42, 0, 0.72)], seg=5, leaves=36, size=0.3, flowers=flowers); return p
+    crown(p, [(0, 0.45, 0, 0.62), (0.5, 0.32, 0.12, 0.45), (-0.48, 0.34, -0.1, 0.48), (0.08, 0.3, 0.42, 0.42), (-0.05, 0.32, -0.42, 0.42)], seg=7, leaves=150, size=0.15, flowers=flowers)
+    p.low = bush(name, flowers, True); return p
+
+def hedge(low=False):
+    """Hàng rào cây cắt vuông dài 3 m theo trục x, có bệ xi măng."""
+    p = Part('Hedge'); p.box((3.0, 0.16, 0.62), (0, 0.08, 0), 0xb8b2a4, 'cloth', r=0 if low else 0.02, seg=1)
+    p.box((2.92, 0.62, 0.46), (0, 0.45, 0), 0x93a38a, 'cloth', 'body', r=0 if low else 0.06, seg=1)
+    if low: return p
+    for i in range(330):
+        side = rnd.random(); x = U(-1.46, 1.46)
+        at, d = ((x, 0.78, U(-0.24, 0.24)), (0, 1, 0)) if side < 0.4 else ((x, U(0.2, 0.76), 0.25), (0, 0.25, 1)) if side < 0.8 else ((x, U(0.2, 0.76), -0.25), (0, 0.25, -1))
+        k = U(0.72, 1.05) * (0.75 + 0.3 * at[1]); p.leaf(at, d, U(0.07, 0.11), (int(235 * k) << 16) | (int(255 * min(1, k)) << 8) | int(190 * k), (d[0], d[1] + 0.35, d[2]), rnd)
+    p.low = hedge(True); return p
+
+def tuft(low=False):
+    """Bụi cỏ cao cỡ 30 cm."""
+    p = Part('Tuft')
+    for i in range(5 if low else 16):
+        q, r = i * 2.4, U(0.02, 0.3); x, z = math.cos(q) * r, math.sin(q) * r; h, w = U(0.2, 0.36), 0.05 if low else 0.028; a = (math.cos(q + 1.57) * w, math.sin(q + 1.57) * w); lean = U(0.05, 0.2)
+        k = U(0.75, 1.0); tip = (int(250 * k) << 16) | (int(255 * k) << 8) | int(170 * k)
+        vs = [p.bm.verts.new(V(v)) for v in ((x - a[0], -0.02, z - a[1]), (x + a[0], -0.02, z + a[1]), (x + math.cos(q) * lean, h, z + math.sin(q) * lean))]
+        for v, c in zip(vs, (0x8a9a70, 0x8a9a70, tip)): v[p.col] = (*linear(c), 1); v[p.nrm] = V((0, 1, 0.15)).normalized()
+        back = [p.bm.verts.new(v.co) for v in vs]  # mặt sau cần đỉnh riêng
+        for v, o in zip(back, vs): v[p.col] = o[p.col]; v[p.nrm] = o[p.nrm]
+        for tri in (vs, back[::-1]):
+            f = p.bm.faces.new(tri); f.smooth = True
+            for l in f.loops: l[p.uv].uv = (0.5 / len(FINISH), 1 - 1.5 / len(TINT))
+    if not low: p.low = tuft(True)
     return p
 
 def palm():
@@ -260,7 +307,7 @@ def antenna():
     p.loft([(0.55, 0.9, 0.0, 0.42, 0.42), (0.55, 0.93, 0.05, 0.3, 0.3)], 0xe4e4e0, 'plastic', n=14, cap=False); p.tube([(0.55, 0, 0), (0.55, 0.9, 0)], 0.03, STEEL, n=5)
     return p
 
-trees = [tree_tall(), tree_wide('TreeWide', None), tree_wide('TreeFlame', 9), palm()]
+trees = [tree_tall(), tree_wide('TreeWide', None), tree_wide('TreeFlame', 0.4), palm(), bush('Bush', 0), bush('BushRed', 0.3), hedge(), tuft()]
 def simple(kind):
     """Bản nhìn từ xa: chỉ hộp và vài thanh, khoảng 100 đến 200 tam giác."""
     p = Part(kind + '_low'); B = dict(finish='paint', tint='body', r=0)
@@ -292,6 +339,8 @@ props = [pole('Pole', True), pole('Lamp', False), ac(), tank(), balcony('Balcony
          shop_goods(), shop_food(), shop_cloth(), lantern(), bench(), bin_(), planter(), rail(), antenna()]
 for p in props:
     if p.name in ('BalconyIron', 'BalconyStone', 'Cage', 'AC'): p.low = simple(p.name)
-shade([[(p, O)] for p in trees], rays=20, reach=1.3, strength=0.8)
+shade([[(p, O)] for p in trees[:4]] + [[(p.low, O)] for p in trees[:3]], rays=16, reach=1.1, strength=0.75)
+shade([[(p, O)] for p in trees[4:7]], rays=12, reach=0.35, strength=0.6)
 shade([[(p, O)] for p in props], rays=12, reach=0.4, strength=0.6)
 export('city.glb', [(p, O) for p in trees + props])
+if '--preview' in sys.argv: preview(sys.argv[-1], {'TreeTall': [(-6, 0, 0)], 'TreeTall_far': [(-2.5, 0, 0)], 'TreeWide': [(2, 0, 0)], 'TreeFlame': [(7, 0, 0)], 'TreeFlame_far': [(12, 0, 0)], 'Bush': [(-4, 0, 4)], 'BushRed': [(-1.5, 0, 4)], 'Bush_far': [(-6.5, 0, 4)], 'Hedge': [(2, 0, 4)], 'Tuft': [(4.5, 0, 4), (5, 0, 4.2), (5.6, 0, 4)]}, eye=(2, 4, 24), look=(2.5, 3, 0), lens=45)

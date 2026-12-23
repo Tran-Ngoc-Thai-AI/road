@@ -73,6 +73,17 @@ test('xe cộ và vật cản có cỡ khớp với vùng va chạm trong luật
     }
   }
 });
+test('cây cối nhẹ và có hướng sáng tỏa ra ngoài', async () => {
+  await load('city');
+  for (const [k, near, far] of [['TreeTall', 5000, 700], ['TreeWide', 6500, 900], ['TreeFlame', 6500, 900], ['Bush', 1000, 120], ['BushRed', 1000, 120], ['Hedge', 1000, 30], ['Tuft', 40, 12]] as const) {
+    expect(tris(k), k).toBeLessThanOrEqual(near);
+    expect(tris(`${k}_far`), `${k} ở xa`).toBeLessThanOrEqual(far);
+  }
+  // lá quay đủ mọi phía nhưng ánh sáng phải theo cả tán: đỉnh tán có hướng sáng lên trên
+  const { geometry: g } = models.TreeWide, y = g.getAttribute('position'), n = g.getAttribute('normal');
+  const top = Array.from({ length: y.count }, (_, i) => i).filter((i) => y.getY(i) > 5.7);
+  expect(top.reduce((s, i) => s + n.getY(i), 0) / top.length).toBeGreaterThan(0.6);
+});
 test('model ở xa nhẹ hơn nhiều so với ở gần', async () => {
   await load('riders');
   await load('street');
