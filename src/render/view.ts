@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
 import { MODEL, SHADOW_ONLY, textures } from './assets';
-import { buildCity, buildSkyline, CHUNK, THEMES } from './city';
+import { additive, buildCity, buildSkyline, CHUNK, THEMES } from './city';
 import { Effects } from './effects';
 import type { Props } from './props';
 import { beacon, type Frame, hazardGeometry, RiderModel, vehicleGeometry } from './models';
@@ -59,7 +59,7 @@ export class RaceView {
     this.near = high ? 32 : 8;
     SHADOW_ONLY.visible = high;
     MODEL.emissiveIntensity = LAMPS[st.def.time];
-    const backdrop = st.def.time === 'night' ? sky(theme.top, theme.horizon, theme.ground) : textures[`sky-${st.def.time}`], pmrem = new THREE.PMREMGenerator(renderer);
+    const backdrop = st.def.time === 'night' ? sky(theme.top, theme.horizon, theme.ground, high ? 4096 : 2048) : textures[`sky-${st.def.time}`], pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.background = backdrop;
     this.env = pmrem.fromEquirectangular(backdrop);
     pmrem.dispose();
@@ -87,7 +87,7 @@ export class RaceView {
     this.shadows = this.instanced(new THREE.PlaneGeometry(1.5, 1.4).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0, map: blob(), transparent: true, opacity: high ? 0.55 : 0.75, depthWrite: false }), st.def.traffic + 12);
     if (st.def.time !== 'morning') {
-      this.trails = this.instanced(trailGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), st.def.traffic + 12);
+      this.trails = this.instanced(trailGeometry(), additive({}), st.def.traffic + 12);
       this.beam = new THREE.SpotLight(0xffeebb, st.def.time === 'night' ? 30 : 8, 45, 0.5, 0.7, 0.3);
       this.scene.add(this.beam, this.beam.target);
     }
@@ -193,8 +193,8 @@ export class RaceView {
     this.shadows.instanceMatrix.needsUpdate = true;
     this.walkers.update();
     this.props.update(r.s);
-    // khung cửa, gờ tường: mỗi mảnh dài 100 m, ở xa thì không thấy nên khỏi vẽ
-    this.trims.forEach((m, i) => { m.visible = Math.abs((i + 0.5) * CHUNK - r.s) < CHUNK * 0.5 + this.near * 3.5; });
+    // khung cửa, gờ tường, quầng sáng: mỗi mảnh dài 100 m, ở xa thì không thấy nên khỏi vẽ
+    this.trims.forEach((m) => { m.visible = Math.abs((m.userData.chunk + 0.5) * CHUNK - r.s) < CHUNK * 0.5 + this.near * 3.5; });
     this.effects.update();
 
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha);
@@ -272,18 +272,49 @@ function blob() {
 }
 
 /** Trời đêm dạng ảnh toàn cảnh: nửa trên là trời, nửa dưới là màu đất, dùng cho cả nền và phản chiếu. */
-function sky(top: string, horizon: number, ground: number) {
+function sky(top: string, horizon: number, ground: number, width: number) {
   const c = document.createElement('canvas');
-  c.width = 4; c.height = 256;
-  const g = c.getContext('2d')!, grad = g.createLinearGradient(0, 0, 0, 256);
+  const height = width / 2, deg = width / 360;
+  c.width = width; c.height = height;
+  const g = c.getContext('2d')!, grad = g.createLinearGradient(0, 0, 0, height);
   grad.addColorStop(0, top);
-  grad.addColorStop(0.28, top);
+  grad.addColorStop(0.26, top);
   grad.addColorStop(0.49, `#${new THREE.Color(horizon).getHexString()}`);
   grad.addColorStop(0.56, `#${new THREE.Color(ground).getHexString()}`);
   g.fillStyle = grad;
-  g.fillRect(0, 0, 4, 256);
+  g.fillRect(0, 0, width, height);
+  /** Đốm mờ, tâm và bán kính tính bằng độ; y là độ cao so với chân trời. */
+  const haze = (x: number, y: number, rx: number, ry: number, color: string) => {
+    g.save();
+    g.translate(x * deg, (90 - y) * deg);
+    g.scale(rx * deg, ry * deg);
+    const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    r.addColorStop(0, color); r.addColorStop(0.5, `${color.slice(0, 7)}${Math.round(parseInt(color.slice(7), 16) * 0.35).toString(16).padStart(2, '0')}`); r.addColorStop(1, `${color.slice(0, 7)}00`);
+    g.fillStyle = r;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  };
+  for (let i = 0; i < 1500; i++) {
+    const up = 90 * Math.random() ** 0.8;
+    g.fillStyle = `hsla(${Math.random() < 0.3 ? 35 : 225}, 80%, 88%, ${Math.min(1, up / 25) * (0.25 + 0.75 * Math.random() ** 3)})`;
+    const d = (Math.random() < 0.06 ? 0.2 : 0.11) * deg;
+    g.beginPath(); g.arc(Math.random() * width, (90 - up) * deg, d, 0, 7); g.fill();
+  }
+  // đèn thành phố hắt lên trời, rồi mây mỏng
+  for (let i = 0; i < 14; i++) haze(i * 26 + Math.random() * 12, 0, 26, 13 + Math.random() * 9, ['#c0508055', '#e0905055', '#7050c055'][i % 3]);
+  for (let i = 0; i < 26; i++) haze(Math.random() * 360, 9 + Math.random() * 26, 12 + Math.random() * 16, 1 + Math.random() * 2, '#8a78b838');
+  // trăng ở phía đường chạy tới
+  const mx = 97, my = 21;
+  haze(mx, my, 17, 17, '#8fa4ff50');
+  haze(mx, my, 5, 5, '#dfe6ff70');
+  g.fillStyle = '#fdf6df';
+  g.beginPath(); g.arc(mx * deg, (90 - my) * deg, 1.9 * deg, 0, 7); g.fill();
+  g.fillStyle = '#d9d2c2';
+  for (const [x, y, r] of [[-0.7, -0.5, 0.45], [0.4, 0.3, 0.6], [0.6, -0.8, 0.3], [-0.5, 0.8, 0.35]]) { g.beginPath(); g.arc((mx + x) * deg, (90 - my + y) * deg, r * deg, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

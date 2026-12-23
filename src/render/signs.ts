@@ -20,6 +20,9 @@ const STYLES = [['#c9281f', '#ffe36b'], ['#0d5bb5', '#ffffff'], ['#f5c61e', '#c0
 
 export type UV = [u0: number, v0: number, u1: number, v1: number];
 export const SHOP_COUNT = SHOPS.length;
+const style = (i: number) => STYLES[(i * 5 + Math.floor(i / 4)) % STYLES.length];
+/** Màu nền của biển, là màu ánh sáng biển hắt xuống đường. */
+export const shopColor = (i: number) => parseInt(style(i)[0].slice(1), 16);
 const cell = (col: number, row: number, cols = 1): UV => [col / 4 + 0.001, 1 - (row + 1) / 16 + 0.001, (col + cols) / 4 - 0.001, 1 - row / 16 - 0.001];
 export const shopUV = (i: number): UV => cell(i % 4, Math.floor(i / 4));
 export const bannerUV = (name: (typeof BANNERS)[number]): UV => { const i = BANNERS.indexOf(name); return cell((i % 2) * 2, 11 + Math.floor(i / 2), 2); };
@@ -40,7 +43,7 @@ export function signAtlas(): THREE.CanvasTexture {
     c.fillText(s, x, y, max);
   };
   SHOPS.forEach(([name, sub], i) => {
-    const x = (i % 4) * 512, y = Math.floor(i / 4) * 128, [bg, fg] = STYLES[(i * 5 + Math.floor(i / 4)) % STYLES.length];
+    const x = (i % 4) * 512, y = Math.floor(i / 4) * 128, [bg, fg] = style(i);
     c.fillStyle = bg; c.fillRect(x, y, 512, 128);
     c.strokeStyle = fg; c.lineWidth = 5; c.strokeRect(x + 7, y + 7, 498, 114);
     c.fillStyle = fg;

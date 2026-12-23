@@ -1,4 +1,4 @@
-import type { BufferGeometry, Mesh } from 'three';
+import { AdditiveBlending, type BufferGeometry, type Material, type Mesh } from 'three';
 import { expect, test, vi } from 'vitest';
 import { RACES } from '../src/data';
 import { buildCity } from '../src/render/city';
@@ -24,6 +24,14 @@ test('mỗi chặng có nét riêng', () => {
   expect(kinds[0].Lantern?.length).toBeGreaterThan(10); // Chợ Lớn treo lồng đèn
   expect(kinds[1].Rail?.length).toBeGreaterThan(50); // cầu Bình Thạnh
   expect(kinds[2].Lantern).toBeUndefined();
+});
+test('ánh biển hiệu hắt xuống đường chỉ có khi trời tối, và không quá nhiều', () => {
+  const count = RACES.map((def) => {
+    const track = new Track(def), spill = buildCity(def, track).group.children.filter((m) => ((m as Mesh).material as Material).blending === AdditiveBlending);
+    return spill.reduce((n, m) => n + (m as Mesh).geometry.getAttribute('position').count / 3, 0) / track.total;
+  });
+  expect(count[0]).toBe(0);
+  for (const n of count.slice(1)) { expect(n).toBeGreaterThan(0.5); expect(n).toBeLessThan(6); } // tam giác trên mỗi mét đường
 });
 test('đồ trang trí không nằm trên lòng đường', () => {
   for (const def of RACES) {
