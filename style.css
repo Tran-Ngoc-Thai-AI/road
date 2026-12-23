@@ -51,7 +51,7 @@ footer .primary, .panel .primary { background: var(--do); }
 button:not(:disabled):hover { filter: brightness(1.12); } .card > button:disabled { background: #6b6672; }
 button:focus-visible { outline: 4px solid var(--vang); outline-offset: 3px; }
 .keys { margin: 0 0 0 auto; font-size: 15px; } kbd { display: inline-block; min-width: 26px; padding: 2px 7px; margin: 0 2px 0 10px; border-radius: 4px; text-align: center; font: 700 14px inherit; color: var(--muc); background: var(--kem); } kbd + kbd { margin-left: 0; }
-.screen.pause, .screen.result { justify-content: center; align-items: center; background: #1d1a2680; }
+.screen.pause, .screen.result, .screen.loading { justify-content: center; align-items: center; background: #1d1a2680; }
 .panel { display: grid; gap: 10px; width: min(420px, 100%); padding: 26px 30px; border-radius: 8px; background: #1d1a26f0; border-top: 12px solid var(--vang); }
 
 .acts { display: grid; gap: 10px; }

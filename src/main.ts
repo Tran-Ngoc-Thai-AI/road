@@ -4,11 +4,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { BIKES, DT, RACES } from './data';
 import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
 import { bindKeyboard, controls } from './input';
+import { loadAssets } from './render/assets';
 import { RaceView } from './render/view';
 import { buyBike, loadSave, type Save, settle, storeSave } from './save';
 import { autopilot } from './sim/ai';
 import { createRace, type Input, type RaceState, stepRace } from './sim/race';
-import { hideScreen, homeHtml, Hud, pauseHtml, resultHtml, shopHtml, showScreen } from './ui';
+import { hideScreen, homeHtml, Hud, loadErrorHtml, loadingHtml, pauseHtml, resultHtml, shopHtml, showScreen } from './ui';
 
 const touch = matchMedia('(pointer: coarse)');
 const portrait = matchMedia('(pointer: coarse) and (orientation: portrait)');
@@ -87,6 +88,7 @@ const actions: Record<string, (arg: string) => void> = {
   race: (i) => startRace(Number(i)),
   retry: () => startRace(raceIndex),
   resume: () => { hideScreen(); controls.clear(); resumeAudio(); mode = 'race'; },
+  reload: () => location.reload(),
   mute: () => { commit({ ...save, muted: !save.muted }); setMuted(save.muted); actions.home(''); },
   quality: (q) => {
     // trình duyệt chặn lưu thì tải lại trang cũng vô ích
@@ -154,11 +156,8 @@ function shot(index: number, seconds: number, seed = 11) {
 const dev = { st: undefined as RaceState | undefined, renderer, bot: false, shot };
 if (import.meta.env.DEV) Object.assign(window, { __game: dev });
 
-mode = 'over';
-actions.home('');
-
 let last = 0, acc = 0;
-renderer.setAnimationLoop((now) => {
+function frame(now: number) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   watchSpeed(dt);
@@ -170,4 +169,14 @@ renderer.setAnimationLoop((now) => {
   renderer.render(view!.scene, view!.camera);
   hud?.update(st);
   if (mode !== 'paused') sound?.update();
+}
+
+showScreen('loading', loadingHtml(), actions);
+loadAssets().then(() => {
+  mode = 'over';
+  actions.home('');
+  renderer.setAnimationLoop(frame);
+}, (e) => {
+  console.error(e);
+  showScreen('loading', loadErrorHtml(), actions);
 });

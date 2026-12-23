@@ -56,7 +56,7 @@ try {
   if (phone) { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setCPUThrottlingRate', { rate: 4 }); }
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('quai-xe-sai-gon', JSON.stringify({ unlocked: 3, muted: true, quality: '${quality}' }))` });
   await send('Page.navigate', { url: 'http://localhost:5199/' });
-  for (let i = 0; !(await run('!!window.__game?.st')); i++) { if (i > 100) throw new Error(`game không tải xong: ${log.join('; ')}`); await sleep(200); }
+  for (let i = 0; !(await run('!!window.__game?.st')); i++) { if (i > 40) throw new Error(`game không tải xong: ${log.join('; ')}`); await sleep(200); }
   mkdirSync(out, { recursive: true });
   const perf = {};
   for (const [i, [race, seconds, name]] of SHOTS.entries()) {

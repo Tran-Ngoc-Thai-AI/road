@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
+import { textures } from './assets';
 import { buildCity, buildSkyline, THEMES } from './city';
 import { beacon, copGear, hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
 import { Walkers } from './walkers';
@@ -42,7 +43,7 @@ export class RaceView {
 
   constructor(private st: RaceState, renderer: THREE.WebGLRenderer, high: boolean) {
     const theme = THEMES[st.def.time];
-    const backdrop = sky(theme.top, theme.horizon, theme.ground), pmrem = new THREE.PMREMGenerator(renderer);
+    const backdrop = st.def.time === 'night' ? sky(theme.top, theme.horizon, theme.ground) : textures[`sky-${st.def.time}`], pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.background = backdrop;
     this.env = pmrem.fromEquirectangular(backdrop);
     pmrem.dispose();
@@ -66,7 +67,7 @@ export class RaceView {
     if (st.def.time !== 'morning') {
       const lamps = [new THREE.PlaneGeometry(0.5, 0.16).rotateY(Math.PI).translate(0, 0.8, -0.5), new THREE.PlaneGeometry(0.5, 0.12).translate(0, 0.8, 0.5)];
       this.lamps = this.instanced(merge(lamps.map((g, i) => paint(g, i ? 0xff2a1a : 0xfff2c0))), new THREE.MeshBasicMaterial({ vertexColors: true }), st.def.traffic);
-      this.beam = new THREE.SpotLight(0xffeebb, st.def.time === 'night' ? 260 : 120, 45, 0.5, 0.7, 1.4);
+      this.beam = new THREE.SpotLight(0xffeebb, st.def.time === 'night' ? 30 : 8, 45, 0.5, 0.7, 0.3);
       this.scene.add(this.beam, this.beam.target);
     }
     if (st.def.time === 'rain') { this.rain = rainLines(); this.scene.add(this.rain); }
@@ -213,7 +214,7 @@ export class RaceView {
         if (o.material !== LIT) o.material.dispose();
       }
     });
-    (this.scene.background as THREE.Texture).dispose();
+    if (this.scene.background instanceof THREE.CanvasTexture) this.scene.background.dispose();
     this.env.dispose();
     this.sun.dispose();
   }
@@ -234,7 +235,7 @@ function blob() {
   return (blobTexture = new THREE.CanvasTexture(c));
 }
 
-/** Bầu trời dạng ảnh toàn cảnh: nửa trên là trời, nửa dưới là màu đất, dùng cho cả nền và phản chiếu. */
+/** Trời đêm dạng ảnh toàn cảnh: nửa trên là trời, nửa dưới là màu đất, dùng cho cả nền và phản chiếu. */
 function sky(top: string, horizon: number, ground: number) {
   const c = document.createElement('canvas');
   c.width = 4; c.height = 256;

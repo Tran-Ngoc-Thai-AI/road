@@ -127,6 +127,12 @@ export const shopHtml = (s: Save) => `
   }).join('')}</section>
   <footer><button class="primary" data-act="home">Chọn chặng</button></footer>`;
 
+export const loadingHtml = () => '<div class="panel"><h2>Đang dắt xe ra…</h2></div>';
+export const loadErrorHtml = () => `
+  <div class="panel"><h2>Chưa tải được hình</h2><p>Kiểm tra mạng rồi thử lại nhé.</p>
+    <button class="primary" data-act="reload">Tải lại</button>
+  </div>`;
+
 export const pauseHtml = () => `
   <div class="panel"><h2>Tạm dừng</h2>
     <button class="primary" data-act="resume">Chạy tiếp</button><button data-act="retry">Chạy lại từ đầu</button><button data-act="home">Bỏ cuộc</button>

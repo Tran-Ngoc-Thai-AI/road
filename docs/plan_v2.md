@@ -99,7 +99,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` đạt, 64 test cũ không 
 |---|---|---|---|
 | ✅ 0. Chuẩn bị | Lưu plan, tạo `.mcp.json`. Chụp ảnh "trước" ở 6 vị trí cố định (2 mỗi chặng, cùng seed), đo fps và lệnh vẽ | Test cũ | Có bộ ảnh và số đo gốc để so sánh |
 | ✅ 1. Ánh sáng và hai mức đồ họa | Tone mapping, vật liệu Standard, phản chiếu từ trời, bóng đổ, bloom, nút Cao/Thấp | Lưu, đọc và sửa giá trị `quality` hỏng; bản lưu cũ vẫn giữ tiền và xe | Cả hai mức chạy cả 3 chặng. Bóng không rung khi chạy. Chữ biển hiệu đêm vẫn đọc được |
-| 2. Mặt đường, trời và texture | `assets.ts`, màn hình tải, texture nhựa đường, vỉa hè, tường, ảnh trời, vũng nước phản chiếu | File thiếu thì báo lỗi, không treo; mọi file trong `public/assets` có trong `docs/assets.md` | Không thấy texture lặp hay nhấp nháy rõ. Chặn mạng thì hiện nút "Tải lại" |
+| ✅ 2. Mặt đường, trời và texture | `assets.ts`, màn hình tải, texture nhựa đường, vỉa hè, tường, ảnh trời, vũng nước phản chiếu | File thiếu thì báo lỗi, không treo; mọi file trong `public/assets` có trong `docs/assets.md` | Không thấy texture lặp hay nhấp nháy rõ. Chặn mạng thì hiện nút "Tải lại" |
 | 3. Xe máy và tay đua | 3 xe người chơi khác dáng nhau, 7 đối thủ, cảnh sát hư cấu, bánh quay | `.glb` đủ node, đúng kích thước, dưới giới hạn tam giác | Lái, nghiêng, đấm, đá, ngã đều đúng khớp, không hở |
 | 4. Xe cộ, vật cản, người đi bộ | Xe máy thường, xe chở hàng, ba gác, ô tô, buýt, xe bánh mì, quán cà phê, sạp chợ, rào chắn, người đi bộ, gánh hàng rong | Kích thước lệch không quá 10% so với `VEHICLES` và `HAZARDS` | Không còn khối hộp nào trong phần xe và người |
 | 5. Phố Sài Gòn | Cửa sổ lõm, ban công, cửa cuốn, máy lạnh, bồn nước, chậu cây, cây xanh, cột điện, đèn đường, cầu | Cùng seed ra cùng thành phố | 3 chặng khác nhau rõ, vẫn giữ biển hiệu và dây điện |
@@ -150,3 +150,4 @@ Chọn cách an toàn nhất, ghi vào "Nhật ký" rồi làm tiếp. Bị kẹ
 
 - Phase 0: Chrome DevTools MCP không mở được vì một Chrome khác đang giữ hồ sơ của nó. Thay bằng `tools/shoot.mjs`, chạy một Chrome riêng để chụp ảnh, đo hiệu năng và ghi lỗi console, network.
 - Phase 1: trường `quality` trong bản lưu là tùy chọn, vì test cũ đòi bản lưu đọc lại phải giống hệt.
+- Phase 2: Blender chưa được cài khi Phase 2 xong, nên làm Phase 6 trước vì phase này không cần Blender.

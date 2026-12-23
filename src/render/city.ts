@@ -2,16 +2,19 @@ import * as THREE from 'three';
 import { type RaceDef, SIDEWALK, START_S, type Zone } from '../data';
 import { makeRng } from '../sim/rng';
 import type { Track } from '../sim/track';
+import { textures } from './assets';
 import { bannerUV, type BANNERS, SHOP_COUNT, shopUV, signAtlas, type UV, WHITE_UV } from './signs';
 
 /** Màu trời, sương và ánh sáng theo thời điểm trong ngày. */
 export const THEMES = {
   morning: { top: '#4f9fe0', horizon: 0xf3dcb4, near: 90, far: 330, hemi: 0.5, env: 0.75, ground: 0x8a7458, sun: 3.6, sunColor: 0xffe2b0, road: 0x56555a, sign: 0.95, lit: 0, skyline: 0xd4c3a8 },
   rain: { top: '#4d5a68', horizon: 0x8d9aa5, near: 40, far: 260, hemi: 0.6, env: 1, ground: 0x4c5560, sun: 0.8, sunColor: 0xcfe0f0, road: 0x3b4048, sign: 0.85, lit: 0.35, skyline: 0x7c8995 },
-  night: { top: '#070a1e', horizon: 0x2a2147, near: 60, far: 300, hemi: 0.9, env: 1, ground: 0x1d1830, sun: 0.5, sunColor: 0x8fa0ff, road: 0x4a4752, sign: 1.25, lit: 0.6, skyline: 0x1c1735 },
+  night: { top: '#070a1e', horizon: 0x2a2147, near: 60, far: 300, hemi: 1.5, env: 1.3, ground: 0x2a2440, sun: 0.5, sunColor: 0x8fa0ff, road: 0x4a4752, sign: 1.25, lit: 0.6, skyline: 0x1c1735 },
 } as const;
 
 const CHUNK = 100;
+/** một ảnh texture phủ bao nhiêu mét */
+const TILE = { road: 8, walk: 2.4, wall: 4.5 };
 const WALLS = [0xf2d9a0, 0xe9b98a, 0xa9cfc4, 0xf3ead6, 0xd98f77, 0xbcd3e8, 0xf0c95c, 0xc8d8a8, 0xe7c3c9, 0xd8d2c4, 0x8fbcae];
 const GATES = [0x7c8b94, 0x4a5a66, 0x3f3a38, 0x9aa7a0, 0x57473c];
 const AWNINGS = [0xc8342b, 0x2f6fd0, 0x2f8a5a, 0xe8902e, 0xe9e2cf];
@@ -33,12 +36,15 @@ class Quads {
     const [u0, v0, u1, v1] = uv;
     this.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
   }
-  mesh(mat: THREE.Material, uv: boolean) {
+  mesh(mat: THREE.Material, uv: boolean, castShadow = false) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    return new THREE.Mesh(g, mat);
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    return m;
   }
 }
 
@@ -49,11 +55,13 @@ function frameAt(track: Track, s: number, side: number): Frame {
   return (o, y, b) => [p.x + cx * side * o + sx * b, p.y + y, p.z + sx * side * o - cx * b];
 }
 
-function block(q: Quads, f: Frame, o0: number, o1: number, y0: number, y1: number, b0: number, b1: number, hex: number, shade = 1) {
-  q.add(f(o0, y0, b0), f(o0, y0, b1), f(o0, y1, b1), f(o0, y1, b0), hex, shade);
-  q.add(f(o0, y0, b0), f(o1, y0, b0), f(o1, y1, b0), f(o0, y1, b0), hex, shade);
-  q.add(f(o0, y0, b1), f(o1, y0, b1), f(o1, y1, b1), f(o0, y1, b1), hex, shade);
-  q.add(f(o0, y1, b0), f(o0, y1, b1), f(o1, y1, b1), f(o1, y1, b0), hex, shade);
+/** Chỉ tường mới truyền from: có texture, dời đi from mét để hai nhà cạnh nhau không giống vết. */
+function block(q: Quads, f: Frame, o0: number, o1: number, y0: number, y1: number, b0: number, b1: number, hex: number, shade = 1, from?: number) {
+  const uv = (u0: number, v0: number, u1: number, v1: number): UV => (from === undefined ? WHITE_UV : [(u0 + from) / TILE.wall, v0 / TILE.wall, (u1 + from) / TILE.wall, v1 / TILE.wall]);
+  q.add(f(o0, y0, b0), f(o0, y0, b1), f(o0, y1, b1), f(o0, y1, b0), hex, shade, uv(b0, y0, b1, y1));
+  q.add(f(o0, y0, b0), f(o1, y0, b0), f(o1, y1, b0), f(o0, y1, b0), hex, shade, uv(o0, y0, o1, y1));
+  q.add(f(o0, y0, b1), f(o1, y0, b1), f(o1, y1, b1), f(o0, y1, b1), hex, shade, uv(o0, y0, o1, y1));
+  q.add(f(o0, y1, b0), f(o0, y1, b1), f(o1, y1, b1), f(o1, y1, b0), hex, shade, uv(b0, o0, b1, o1));
 }
 
 /** Tấm phẳng quay ra đường. Chữ luôn đọc xuôi từ phía lòng đường. */
@@ -68,39 +76,38 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
   const range = (a: number, b: number) => a + (b - a) * rng();
   const night = def.time === 'night';
   const w = track.halfWidth, edge = w + SIDEWALK;
-  const chunks = Array.from({ length: Math.ceil(track.total / CHUNK) }, () => ({ lit: new Quads(), glow: new Quads() }));
+  const chunks = Array.from({ length: Math.ceil(track.total / CHUNK) }, () => ({ lit: new Quads(), road: new Quads(), walk: new Quads(), wall: new Quads(), glow: new Quads() }));
   const at = (s: number) => chunks[Math.min(chunks.length - 1, Math.max(0, Math.floor(s / CHUNK)))];
 
   /** Đèn đường cách nhau 30 m, giả ánh sáng bằng màu mặt đường. */
   const lamp = (s: number) => (night ? 0.55 + 1.5 * Math.exp(-(((s % 30) - 15) ** 2) / 45) : 1);
 
-  const strip = (s: number, len: number, x0: number, x1: number, y: number, hex: number, shade = 1, y1 = y) => {
+  const strip = (kind: 'lit' | 'road' | 'walk', s: number, len: number, x0: number, x1: number, y: number, hex: number, shade = 1, y1 = y) => {
     const l0 = lamp(s), l1 = lamp(s + len);
-    const a = frameAt(track, s, 1), b = frameAt(track, s + len, 1);
-    at(s).lit.add(a(x0, y, 0), a(x1, y1, 0), b(x1, y1, 0), b(x0, y, 0), hex, shade * l0, WHITE_UV, shade * l1);
+    const a = frameAt(track, s, 1), b = frameAt(track, s + len, 1), t = kind === 'lit' ? 1 : TILE[kind];
+    at(s)[kind].add(a(x0, y, 0), a(x1, y1, 0), b(x1, y1, 0), b(x0, y, 0), hex, shade * l0, [x0 / t, s / t, (x1 + y1 - y) / t, (s + len) / t], shade * l1);
   };
 
-  const road = () => {
+  const pave = () => {
     for (let s = 0; s < track.total; s += 5) {
       const zone = track.segmentAt(s).zone, patch = 0.94 + rng() * 0.1;
-      strip(s, 5, -w, w, 0, theme.road, patch);
-      if (s % 10 === 0) for (const x of [-0.12, 0.12]) strip(s, 6, x - 0.06, x + 0.06, 0.02, 0xf2c94c);
-      if (s % 10 === 0) for (const x of [-w / 2, w / 2]) strip(s, 3, x - 0.06, x + 0.06, 0.02, 0xe8e8e8);
-      if (def.time === 'rain' && rng() < 0.4) { const x = range(-w, w - 2); strip(s, range(1.5, 4), x, x + range(1, 2.2), 0.015, 0x74828f, 1); }
+      strip('road', s, 5, -w, w, 0, theme.road, patch);
+      if (s % 10 === 0) for (const x of [-0.12, 0.12]) strip('road', s, 6, x - 0.06, x + 0.06, 0.02, 0xf2c94c);
+      if (s % 10 === 0) for (const x of [-w / 2, w / 2]) strip('road', s, 3, x - 0.06, x + 0.06, 0.02, 0xe8e8e8);
       for (const k of [-1, 1]) {
-        strip(s, 5, k * w, k * w, 0, 0xc9c2b4, 1, 0.12);
-        strip(s, 5, k * w, k * edge, 0.12, zone === 'bridge' ? 0x8f8c88 : s % 10 ? 0xb39a86 : 0xa88d79);
-        if (zone !== 'bridge') strip(s, 5, k * edge, k * 75, 0.05, zone === 'park' ? 0x5f9a48 : 0x8d8474);
+        strip('walk', s, 5, k * w, k * w, 0, 0xc9c2b4, 1, 0.12);
+        strip('walk', s, 5, k * w, k * edge, 0.12, zone === 'bridge' ? 0x8f8c88 : s % 10 ? 0xb39a86 : 0xa88d79);
+        if (zone !== 'bridge') strip('lit', s, 5, k * edge, k * 75, 0.05, zone === 'park' ? 0x5f9a48 : 0x8d8474);
       }
-      if (s % 250 === 100 && zone !== 'bridge') for (let x = -w + 0.6; x < w - 0.5; x += 1.1) strip(s, 3, x, x + 0.6, 0.025, 0xf0f0f0);
+      if (s % 250 === 100 && zone !== 'bridge') for (let x = -w + 0.6; x < w - 0.5; x += 1.1) strip('road', s, 3, x, x + 0.6, 0.025, 0xf0f0f0);
     }
   };
 
   const house = (s: number, side: number, width: number, market: boolean) => {
-    const { lit, glow } = at(s), f = frameAt(track, s, side), hw = width / 2;
+    const { lit, wall: walls, glow } = at(s), f = frameAt(track, s, side), hw = width / 2;
     const floors = 1 + Math.floor(rng() * 4.4), fh = 3.3, o = edge + (rng() < 0.3 ? 0.5 : 0), h = 0.3 + (floors + (rng() < 0.4 ? 1 : 0.4)) * fh;
     const wall = pick(WALLS), base = night ? 0.8 : 1;
-    block(lit, f, o, o + 11, 0, h, -hw, hw, wall, base * range(0.88, 1.05));
+    block(walls, f, o, o + 11, 0, h, -hw, hw, wall, base * range(0.95, 1.12), s);
     // tầng trệt là cửa hàng
     const open = rng() < (night ? 0.7 : 0.8);
     if (open) panel(night ? glow : lit, f, side, o - 0.03, 0.12, 2.7, -hw + 0.3, hw - 0.3, night ? pick(NEON) : 0x3b3230, night ? 0.75 : 1);
@@ -137,9 +144,9 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
   };
 
   const tower = (s: number, side: number, width: number) => {
-    const { lit, glow } = at(s), f = frameAt(track, s, side), hw = width / 2, h = range(26, 62), o = edge + 1.5;
+    const { lit, wall, glow } = at(s), f = frameAt(track, s, side), hw = width / 2, h = range(26, 62), o = edge + 1.5;
     const tone = pick([0x6f8fa8, 0x8a9aa5, 0xb8b2a4, 0x54708a, 0xa8b8bd]);
-    block(lit, f, o, o + 16, 0, h, -hw, hw, tone, night ? 0.7 : 1);
+    block(wall, f, o, o + 16, 0, h, -hw, hw, tone, night ? 0.8 : 1.1, s);
     block(lit, f, o - 1.2, o, 3.6, 4.1, -hw + 1, hw - 1, 0xe8e2d4);
     const bays = Math.round(width / 5), bay = (width - 1.2) / bays;
     for (let i = 0; i < bays; i++) {
@@ -174,7 +181,7 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
     const n = 5, pt = (t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
     for (let i = 0; i < n; i++) {
       const p = pt(i / n), q = pt((i + 1) / n);
-      at(s).lit.add(p, q, [q[0], q[1] + 0.05, q[2]], [p[0], p[1] + 0.05, p[2]], 0x17171a);
+      at(s).glow.add(p, q, [q[0], q[1] + 0.05, q[2]], [p[0], p[1] + 0.05, p[2]], 0x17171a);
     }
   };
 
@@ -184,7 +191,7 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
     for (const x of [-w - 0.3, w + 0.05]) block(lit, f, x, x + 0.25, 0, y + 2, -0.12, 0.12, 0xd8322a);
   };
 
-  road();
+  pave();
   for (const side of [-1, 1]) {
     for (let s = 0; s < track.total - 10;) {
       const zone: Zone = track.segmentAt(s).zone;
@@ -249,13 +256,18 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
     if (zone !== 'bridge') banner(s, zone === 'market' ? 'CHỢ BÌNH AN' : texts[i % 3], 7);
   }
 
-  const lit = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: def.time === 'rain' ? 0.35 : 0.85 });
+  const wet = def.time === 'rain';
+  const standard = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, ...p });
+  const bump = new THREE.Vector2(1, 1), flat = new THREE.Vector2(0.3, 0.3);
+  const lit = standard({ roughness: wet ? 0.45 : 0.8 });
+  // đường ướt: vũng nước là chỗ ảnh wet có giá trị thấp, bóng như gương
+  const road = standard({ map: textures.road, normalMap: textures.road_n, normalScale: wet ? flat : bump, roughness: wet ? 0.5 : 0.9, roughnessMap: wet ? textures.wet : null });
+  const walk = standard({ map: textures.walk, normalMap: textures.walk_n, normalScale: wet ? flat : bump, roughness: wet ? 0.4 : 0.9 });
+  const wall = standard({ map: textures.wall, normalMap: textures.wall_n, roughness: 0.9 });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, map: signAtlas(), side: THREE.DoubleSide });
   const group = new THREE.Group();
   for (const c of chunks) {
-    const m = c.lit.mesh(lit, false);
-    m.castShadow = m.receiveShadow = true;
-    group.add(m, c.glow.mesh(glow, true));
+    group.add(c.lit.mesh(lit, false, true), c.wall.mesh(wall, true, true), c.road.mesh(road, true), c.walk.mesh(walk, true), c.glow.mesh(glow, true));
   }
   return group;
 }
