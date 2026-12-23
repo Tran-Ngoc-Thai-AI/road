@@ -30,7 +30,7 @@ Mỗi phase xong khi: test cũ và mới đạt, build đạt, ảnh chụp 6 v�
 | Phase | Nội dung | Test | Done when |
 |---|---|---|---|
 | ✅ 1. Cây và công viên | Lá, bản nhìn từ xa dựng riêng, cỏ, bụi cây, hàng rào cây | Model mới đủ node, bản xa nhẹ hơn bản gần, đồ trong công viên không nằm trên đường | Cây nhìn ra lá; công viên không còn mảng phẳng |
-| 2. Nhà cửa và chân trời | Kính phản chiếu, tường đậm nhạt theo chiều cao, cửa sổ hông nhà, chân trời có cửa sổ | Cùng seed ra cùng thành phố | Kính thấy trời; không còn mảng tường trơn lớn |
+| ✅ 2. Nhà cửa và chân trời | Kính phản chiếu, tường đậm nhạt theo chiều cao, cửa sổ hông nhà, chân trời có cửa sổ | Cùng seed ra cùng thành phố | Kính thấy trời; không còn mảng tường trơn lớn |
 | 3. Đêm và mưa | Sao, trăng, quầng sáng thành phố; ánh đèn và biển hiệu hắt xuống đường | Vệt sáng không vượt giới hạn | Đường đêm và mưa có ánh màu, vẫn thấy rõ vật cản |
 | 4. Ô tô và mặt đường | Sửa ô tô, nắp cống, vết vá, mũi tên làn, sửa vạch qua đường | Kích thước lệch không quá 10% so với `VEHICLES` | Ô tô không còn chỗ hở |
 | 5. Tiệm xe và khung hình | Hình xe 3D trong tiệm, tối nhẹ bốn góc | Mua xe, đổi xe vẫn chạy | Thấy đúng xe, đúng màu trước khi mua |
@@ -53,4 +53,4 @@ Mỗi phase xong khi: test cũ và mới đạt, build đạt, ảnh chụp 6 v�
 Chọn cách an toàn nhất, ghi vào Nhật ký rồi làm tiếp. Bị kẹt sau 3 cách sửa khác nhau thì bỏ qua phase đó và báo ở cuối.
 
 ## Nhật ký
-
+- Phase 2: model nhìn từ xa của xe giảm từ 12% xuống 8% (riders) và 10% (street) số tam giác để bù cho cửa sổ mới. Rút gọn lưới từng đẩy vài đỉnh xuống dưới đất, sửa bằng cách giữ mọi đỉnh trong khung bao gốc.

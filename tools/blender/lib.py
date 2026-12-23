@@ -206,7 +206,7 @@ def shrink(path):
     head = json.dumps(j, separators=(',', ':')).encode(); head += b' ' * (-len(head) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(head) + len(out)) + struct.pack('<I4s', len(head), b'JSON') + head + struct.pack('<I4s', len(out), b'BIN\0') + out)
 
-def export(file, parts, far=0.12):
+def export(file, parts, far=0.08):
     """parts: [(Part, vị trí node)]. Mỗi Part thành một node cùng tên, kèm bản <tên>_far giảm tam giác để dùng ở xa."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mat = bpy.data.materials.new('Model'); tris = {}
@@ -226,6 +226,8 @@ def export(file, parts, far=0.12):
             m = low.modifiers.new('d', 'DECIMATE'); m.ratio = far
             low.data = bpy.data.meshes.new_from_object(low.evaluated_get(bpy.context.evaluated_depsgraph_get())); low.modifiers.clear()
             low.data.color_attributes.render_color_index = 0
+            box = [[f(v.co[i] for v in me.vertices) for i in range(3)] for f in (min, max)]
+            for v in low.data.vertices: v.co = [min(max(v.co[i], box[0][i]), box[1][i]) for i in range(3)]  # rút gọn có thể đẩy đỉnh ra ngoài, làm vật chìm xuống đất
     os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, file)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_yup=True, export_skins=False, export_morph=False)
     shrink(path)

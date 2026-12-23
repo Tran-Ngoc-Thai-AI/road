@@ -281,4 +281,4 @@ def leg():
 
 parts = [cargo(), bagac(), car(), bus(), pothole(), barrier(), banhmi(), cafe(), stall(), person('WalkerA', False), person('WalkerB', True), yoke(), leg()]
 shade([[(p, O)] for p in parts], rays=16, reach=0.35, strength=0.65)
-export('street.glb', [(p, O) for p in parts])
+export('street.glb', [(p, O) for p in parts], far=0.1)

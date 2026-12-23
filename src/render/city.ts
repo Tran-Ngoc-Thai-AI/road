@@ -59,18 +59,19 @@ function frameAt(track: Track, s: number, side: number): Frame {
 }
 
 /** Chỉ tường mới truyền from: có texture, dời đi from mét để hai nhà cạnh nhau không giống vết. */
-function block(q: Quads, f: Frame, o0: number, o1: number, y0: number, y1: number, b0: number, b1: number, hex: number, shade = 1, from?: number) {
+function block(q: Quads, f: Frame, o0: number, o1: number, y0: number, y1: number, b0: number, b1: number, hex: number, shade: number | ((y: number) => number) = 1, from?: number) {
+  const [low, high] = typeof shade === 'number' ? [shade, shade] : [shade(y0), shade(y1)];
   const uv = (u0: number, v0: number, u1: number, v1: number): UV => (from === undefined ? WHITE_UV : [(u0 + from) / TILE.wall, v0 / TILE.wall, (u1 + from) / TILE.wall, v1 / TILE.wall]);
-  q.add(f(o0, y0, b0), f(o0, y0, b1), f(o0, y1, b1), f(o0, y1, b0), hex, shade, uv(b0, y0, b1, y1));
-  q.add(f(o0, y0, b0), f(o1, y0, b0), f(o1, y1, b0), f(o0, y1, b0), hex, shade, uv(o0, y0, o1, y1));
-  q.add(f(o0, y0, b1), f(o1, y0, b1), f(o1, y1, b1), f(o0, y1, b1), hex, shade, uv(o0, y0, o1, y1));
-  q.add(f(o0, y1, b0), f(o0, y1, b1), f(o1, y1, b1), f(o1, y1, b0), hex, shade, uv(b0, o0, b1, o1));
+  q.add(f(o0, y0, b0), f(o0, y0, b1), f(o0, y1, b1), f(o0, y1, b0), hex, low, uv(b0, y0, b1, y1), high);
+  q.add(f(o0, y0, b0), f(o1, y0, b0), f(o1, y1, b0), f(o0, y1, b0), hex, low, uv(o0, y0, o1, y1), high);
+  q.add(f(o0, y0, b1), f(o1, y0, b1), f(o1, y1, b1), f(o0, y1, b1), hex, low, uv(o0, y0, o1, y1), high);
+  q.add(f(o0, y1, b0), f(o0, y1, b1), f(o1, y1, b1), f(o1, y1, b0), hex, high, uv(b0, o0, b1, o1));
 }
 
 /** Tấm phẳng quay ra đường. Chữ luôn đọc xuôi từ phía lòng đường. */
-function panel(q: Quads, f: Frame, side: number, o: number, y0: number, y1: number, b0: number, b1: number, hex: number, shade = 1, uv?: UV) {
+function panel(q: Quads, f: Frame, side: number, o: number, y0: number, y1: number, b0: number, b1: number, hex: number, shade = 1, uv?: UV, top = shade) {
   const [l, r] = side > 0 ? [b1, b0] : [b0, b1];
-  q.add(f(o, y0, l), f(o, y0, r), f(o, y1, r), f(o, y1, l), hex, shade, uv);
+  q.add(f(o, y0, l), f(o, y0, r), f(o, y1, r), f(o, y1, l), hex, shade, uv, top);
 }
 
 export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; props: Props; trims: THREE.Mesh[] } {
@@ -79,8 +80,11 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
   const range = (a: number, b: number) => a + (b - a) * rng();
   const night = def.time === 'night';
   const w = track.halfWidth, edge = w + SIDEWALK, props = new Props();
-  const chunks = Array.from({ length: Math.ceil(track.total / CHUNK) }, () => ({ lit: new Quads(), road: new Quads(), walk: new Quads(), grass: new Quads(), wall: new Quads(), glow: new Quads(), water: new Quads(), trim: new Quads() }));
+  const chunks = Array.from({ length: Math.ceil(track.total / CHUNK) }, () => ({ lit: new Quads(), road: new Quads(), walk: new Quads(), grass: new Quads(), wall: new Quads(), glow: new Quads(), water: new Quads(), trim: new Quads(), glass: new Quads() }));
   const at = (s: number) => chunks[Math.min(chunks.length - 1, Math.max(0, Math.floor(s / CHUNK)))];
+
+  /** Tường ban ngày sẫm ở chân vì bụi và ít nắng; ban đêm thì ngược lại, chân tường được đèn phố hắt sáng. */
+  const weather = (k: number) => (y: number) => k * (night ? 1.2 - 0.5 * Math.min(1, y / 16) : 0.8 + 0.2 * Math.min(1, y / 6));
 
   /** Đèn đường cách nhau 30 m, giả ánh sáng bằng màu mặt đường. */
   const lamp = (s: number) => (night ? 0.55 + 1.5 * Math.exp(-(((s % 30) - 15) ** 2) / 45) : 1);
@@ -114,10 +118,19 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
     return m.setPosition(p[0], p[1], p[2]);
   };
 
+  /** Ô kính sáng đèn: sáng nhất gần trần, có khi kéo rèm lưng chừng. */
+  const litPane = (s: number, side: number, o: number, y0: number, y1: number, b0: number, b1: number) => {
+    const { glow } = at(s), f = frameAt(track, s, side), hex = pick(NEON), k = range(0.55, 1) * (night ? 1.1 : 0.95);
+    panel(glow, f, side, o, y0, y1, b0, b1, hex, k * 0.45, undefined, k * 1.15);
+    const drape = rng();
+    if (drape < 0.3) panel(glow, f, side, o - 0.01, y1 - (y1 - y0) * range(0.25, 0.6), y1, b0, b1, hex, k * 0.62);
+    else if (drape < 0.5) panel(glow, f, side, o - 0.01, y0, y1, b0, b0 + (b1 - b0) * range(0.2, 0.35), hex, k * 0.4, undefined, k * 0.6);
+  };
+
   /** Khung cửa nổi lên 12 cm quanh ô kính, có bệ và thanh chia, nên nhìn như cửa lõm vào tường. */
   const windowAt = (s: number, side: number, o: number, y: number, b: number, ww: number, wh: number, frame: number, base: number, bars = 1) => {
-    const { trim: lit, glow } = at(s), f = frameAt(track, s, side), on = rng() < theme.lit, hw = ww / 2, t = 0.09, d = 0.12;
-    panel(on ? glow : lit, f, side, o - 0.015, y, y + wh, b - hw, b + hw, on ? pick(NEON) : pick(PANES), on && night ? 1.15 : 1);
+    const { trim: lit, glass } = at(s), f = frameAt(track, s, side), on = rng() < theme.lit, hw = ww / 2, t = 0.09, d = 0.12;
+    if (on) litPane(s, side, o - 0.015, y, y + wh, b - hw, b + hw); else panel(glass, f, side, o - 0.015, y, y + wh, b - hw, b + hw, pick(PANES));
     block(lit, f, o - d, o, y, y + wh, b - hw - t, b - hw, frame, base);
     block(lit, f, o - d, o, y, y + wh, b + hw, b + hw + t, frame, base);
     block(lit, f, o - d, o, y + wh, y + wh + t, b - hw - t, b + hw + t, frame, base);
@@ -149,13 +162,33 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
     props.add(pick(['ShopGoods', 'ShopFood', 'ShopCloth'] as const), s, place(s, side, o, 0.12, 0, [(hw * 2) / 4.25, 1, 1]), pick(AWNINGS));
   };
 
-  const house = (s: number, side: number, width: number, market: boolean) => {
+  /** Hông nhà nhô cao hơn nhà liền trước: cửa sổ nhỏ, vệt ố và đôi khi một bảng quảng cáo sơn tường. */
+  const gable = (s: number, side: number, o: number, b: number, y0: number, y1: number, wall: number, frame: number) => {
+    const { trim, glow, glass } = at(s), f = frameAt(track, s, side), k = weather(night ? 0.8 : 1), z = b - 0.03;
+    const face = (q: Quads, u0: number, u1: number, v0: number, v1: number, hex: number, shade: number, d = 0, uv?: UV) => {
+      const [l, r] = side > 0 ? [o + u0, o + u1] : [o + u1, o + u0];
+      q.add(f(l, v0, z - d), f(r, v0, z - d), f(r, v1, z - d), f(l, v1, z - d), hex, shade, uv);
+    };
+    for (let i = 0; i < 4; i++) { const u = range(0.6, 9), len = range(0.8, Math.min(4, y1 - y0)); face(trim, u, u + range(0.12, 0.4), y1 - len, y1, wall, k(y1) * 0.84); }
+    if (y1 - y0 > 3.2 && rng() < 0.3) { face(glow, 1.2, 6.8, y1 - 2.6, y1 - 1.1, 0xffffff, theme.sign * 0.85, 0.02, shopUV(Math.floor(rng() * SHOP_COUNT))); return; }
+    for (let y = y1 - 2.5; y > y0 + 0.3; y -= 3.3) for (const u of [2, 5.6]) {
+      if (rng() < 0.35) continue;
+      const on = rng() < theme.lit;
+      face(trim, u - 0.1, u + 1.1, y - 0.1, y + 1.4, frame, k(y));
+      face(on ? glow : glass, u, u + 1, y, y + 1.3, on ? pick(NEON) : pick(PANES), 1, 0.02);
+      face(trim, u + 0.47, u + 0.53, y, y + 1.3, frame, k(y), 0.04);
+    }
+  };
+
+  /** Trả về chiều cao nhà. prev là chiều cao nhà liền trước. */
+  const house = (s: number, side: number, width: number, market: boolean, prev: number) => {
     const { lit, wall: walls, glow } = at(s), f = frameAt(track, s, side), hw = width / 2;
     const floors = 1 + Math.floor(rng() * 4.4), fh = 3.3, o = edge + (rng() < 0.3 ? 0.5 : 0), h = 3.9 + floors * fh;
     const wall = pick(WALLS), base = night ? 0.8 : 1, shade = base * range(0.95, 1.12), trim = pick([0xf4efe2, 0xe8e2d4, 0xd8cdb8]), frame = pick(FRAMES);
     const open = rng() < (night ? 0.75 : 0.8);
     // tường lùi vào sau cửa hàng mở; phần trên vẫn sát vỉa hè
-    block(walls, f, o, o + 11, open ? 2.85 : 0, h, -hw, hw, wall, shade, s);
+    block(walls, f, o, o + 11, open ? 2.85 : 0, h, -hw, hw, wall, weather(shade), s);
+    if (h > prev + 1.5) gable(s, side, o, -hw, prev, h, wall, frame);
     if (open) { block(walls, f, o + 2.2, o + 11, 0, 2.85, -hw, hw, wall, shade, s); shopfront(s, side, o, width, wall); }
     else {
       // cửa cuốn có gân ngang
@@ -200,7 +233,7 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
     if (roof < 0.72) {
       for (const [a, b, c, d] of [[o - 0.12, o + 0.08, -hw, hw], [o, o + 11, -hw, -hw + 0.15], [o, o + 11, hw - 0.15, hw]]) block(lit, f, a, b, h, h + 0.75, c, d, trim, base * 0.95);
       block(lit, f, o - 0.2, o + 0.15, h + 0.75, h + 0.87, -hw - 0.02, hw + 0.02, trim, base * 1.05);
-      if (roof < 0.4) block(walls, f, o + 4, o + 8, h, h + 2.6, -hw + 0.4, hw - 0.6, wall, shade * 0.95, s);
+      if (roof < 0.4) block(walls, f, o + 4, o + 8, h, h + 2.6, -hw + 0.4, hw - 0.6, wall, weather(shade * 0.95), s);
       if (rng() < 0.7) props.add('Tank', s, place(s, side, o + 2.2, h, range(-0.5, 0.5)));
       if (rng() < 0.5) props.add('Antenna', s, place(s, side, o + 1.2, h, hw - 0.7));
     } else {
@@ -209,19 +242,28 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
       for (let i = 0; i < n * 2; i++) { const b0 = -hw - 0.1 + (i * (width + 0.2)) / n / 2, b1 = b0 + (width + 0.2) / n / 2, up = i % 2 ? [0.1, 0] : [0, 0.1]; lit.add(f(o - 0.5, h + up[0], b0), f(o - 0.5, h + up[1], b1), f(o + 11, h + 1.9 + up[1], b1), f(o + 11, h + 1.9 + up[0], b0), tile, base * (i % 2 ? 0.86 : 1.05)); }
       for (const k of [-1, 1]) lit.add(f(o, h, k * hw), f(o + 11, h, k * hw), f(o + 11, h + 1.9, k * hw), f(o, h + 0.1, k * hw), wall, base * 0.9);
     }
+    return h;
   };
 
   const tower = (s: number, side: number, width: number) => {
-    const { lit, wall, glow } = at(s), f = frameAt(track, s, side), hw = width / 2, h = range(26, 62), o = edge + 1.5;
+    const { lit, wall, glow, glass, trim } = at(s), f = frameAt(track, s, side), hw = width / 2, h = range(26, 62), o = edge + 1.5;
     const tone = pick([0x6f8fa8, 0x8a9aa5, 0xb8b2a4, 0x54708a, 0xa8b8bd]), slab = pick([0xd8d8d0, 0xc4ccd0, 0xb0a894]), base = night ? 0.8 : 1.1;
-    block(wall, f, o, o + 16, 0, h, -hw, hw, tone, base, s);
+    block(wall, f, o, o + 16, 0, h, -hw, hw, tone, weather(base), s);
     block(lit, f, o - 1.4, o, 3.7, 4.15, -hw + 0.6, hw - 0.6, 0xe8e2d4);
     block(lit, f, o - 0.3, o + 16.3, h, h + 1.1, -hw - 0.15, hw + 0.15, slab, base * 0.9);
     block(lit, f, o + 4, o + 10, h + 1.1, h + 4, -hw * 0.45, hw * 0.45, slab, base * 0.8);
     const bays = Math.round(width / 5), bay = (width - 1.2) / bays;
     for (let i = 0; i < bays; i++) {
       const b = -hw + 0.6 + i * bay;
-      panel(night ? glow : lit, f, side, o - 0.05, 0.12, 2.5, b + 0.2, b + bay - 0.2, night ? pick(NEON) : 0x2e3f4c, night ? 0.7 : 1);
+      if (night) {
+        const hex = pick(NEON);
+        panel(glow, f, side, o - 0.05, 0.12, 2.5, b + 0.2, b + bay - 0.2, hex, 0.3, undefined, 0.85);
+        // kệ hàng nhìn qua kính
+        for (const y of [0.75, 1.35]) {
+          panel(glow, f, side, o - 0.06, y, y + 0.05, b + 0.3, b + bay - 0.3, hex, 0.22);
+          for (let x = b + 0.4; x < b + bay - 0.6; x += range(0.3, 0.7)) panel(glow, f, side, o - 0.06, y + 0.05, y + range(0.2, 0.45), x, x + range(0.15, 0.28), pick(AWNINGS), 0.55);
+        }
+      } else panel(glass, f, side, o - 0.05, 0.12, 2.5, b + 0.2, b + bay - 0.2, 0x2e3f4c);
       for (let k = 0; k <= 3; k++) { const x = b + 0.2 + (k * (bay - 0.4)) / 3; block(lit, f, o - 0.12, o, 0.12, 2.5, x - 0.04, x + 0.04, 0xb9bcc2); }
       panel(glow, f, side, o - 0.1, 2.6, 3.5, b + 0.1, b + bay - 0.1, 0xffffff, theme.sign, shopUV(Math.floor(rng() * SHOP_COUNT)));
       block(lit, f, o - 1.35, o - 1.05, 0, 3.7, b - 0.15, b + 0.15, 0xd8d2c4, base);
@@ -229,15 +271,16 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
     for (const k of [-0.6, 0, 0.6]) if (rng() < 0.6) props.add('Planter', s, place(s, side, o - 1.7, 0.12, k * hw, [1.2, 1.4, 1.2]));
     // dải neon chạy dọc mép nhà
     if (night) for (const k of [-1, 1]) panel(glow, f, side, o - 0.24, 4.2, h, k * hw - 0.12, k * hw + 0.12, pick([0xff3d8b, 0x2de2ff, 0xffd23d, 0x9b5bff]), 4);
-    const fins = rng() < 0.5, gap = 2.4;
+    // ba kiểu mặt đứng: ô cửa rời, dải kính ngang, vách kính liền
+    const look = rng(), fins = look < 0.35, gap = 2.4, [pw, py, ph] = look < 0.35 ? [2, 0, 2] : look < 0.65 ? [2.4, 0.1, 1.9] : [2.36, -0.7, 3.2];
+    const tint = pick([[0x3f6f8f, 0x4a7f9f, 0x37637f], [0x4f7f7a, 0x5a8f88, 0x446f6c], [0x6a7f8f, 0x758b9b, 0x5d7080]]);
     for (let y = 5; y < h - 2; y += 3.4) {
-      block(at(s).trim, f, o - 0.22, o, y - 0.75, y - 0.35, -hw, hw, slab, base); // gờ sàn
+      block(trim, f, o - (look < 0.65 ? 0.22 : 0.09), o, y - 0.75, y - (look < 0.65 ? 0.35 : 0.65), -hw, hw, slab, base); // gờ sàn
       for (let b = -hw + 0.6; b < hw - 2; b += gap) {
         const on = night && rng() < 0.4;
-        panel(on ? glow : lit, f, side, o - 0.05, y, y + 2, b, b + 2, on ? pick(NEON) : night ? 0x243447 : pick(PANES), on ? 1.1 : 1);
+        if (on) litPane(s, side, o - 0.05, y + py, y + py + ph, b, b + pw); else panel(glass, f, side, o - 0.05, y + py, y + py + ph, b, b + pw, night ? 0x243447 : pick(tint));
       }
     }
-    const { trim } = at(s);
     if (fins) for (let b = -hw; b < hw; b += gap) block(trim, f, o - 0.3, o, 4.2, h, b - 0.02, b + 0.22, slab, base * 0.95);
     if (rng() < 0.7) panel(glow, f, side, o - 0.3, h - 5, h - 5 + width * 0.2, -hw * 0.8, hw * 0.8, 0xffffff, theme.sign, shopUV(Math.floor(rng() * SHOP_COUNT)));
   };
@@ -263,10 +306,12 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
 
   pave();
   for (const side of [-1, 1]) {
+    let prev = 0;
     for (let s = 0; s < track.total - 10;) {
       const zone: Zone = track.segmentAt(s).zone;
-      if (zone === 'bridge') { s += 5; continue; }
+      if (zone === 'bridge') { s += 5; prev = 0; continue; }
       if (zone === 'park') {
+        prev = 0;
         tree(rng() < 0.3 ? 'TreeFlame' : 'TreeWide', s, side, edge + range(2.5, 5), 1.1);
         tree(rng() < 0.25 ? 'Palm' : 'TreeWide', s + 4, side, edge + range(9, 24), 1.5);
         if (rng() < 0.5) props.add('Bench', s, place(s, side, edge - 0.4, 0.12, 2));
@@ -279,8 +324,9 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
       }
       const width = zone === 'tower' && rng() < 0.6 ? range(14, 22) : range(4, 5.8);
       if (track.segmentAt(s + width).zone === 'bridge') { s += 5; continue; }
-      if (width > 10) tower(s + width / 2, side, width - 1.5); else house(s + width / 2, side, width, zone === 'market');
-      s += width + (rng() < 0.06 ? 2.5 : 0);
+      if (width > 10) { tower(s + width / 2, side, width - 1.5); prev = 0; } else prev = house(s + width / 2, side, width, zone === 'market', prev);
+      if (rng() < 0.06) { s += 2.5; prev = 0; } // hẻm nhỏ giữa hai nhà
+      s += width;
     }
     // cây xanh trên vỉa hè
     for (let s = 12; s < track.total; s += range(16, 34)) {
@@ -353,17 +399,36 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
   const walk = standard({ map: textures.walk, normalMap: textures.walk_n, normalScale: wet ? flat : bump, roughness: wet ? 0.4 : 0.9 });
   const grass = standard({ map: textures.grass, normalMap: textures.grass_n, roughness: wet ? 0.6 : 0.95 });
   const wall = standard({ map: textures.wall, normalMap: textures.wall_n, roughness: 0.9 });
+  // kính phản chiếu ảnh trời, hơi gợn để ô này khác ô kia
+  const glass = standard({ normalMap: textures.wall_n, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.12, metalness: 0.65 });
   const water = standard({ normalMap: textures.road_n, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.12, metalness: 0.1 });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, map: signAtlas(), side: THREE.DoubleSide });
   const group = new THREE.Group(), trims: THREE.Mesh[] = [];
   for (const c of chunks) {
     const trim = c.trim.mesh(lit, false);
     trims.push(trim);
-    group.add(c.lit.mesh(lit, false, true), trim, c.wall.mesh(wall, true, true), c.road.mesh(road, true), c.walk.mesh(walk, true), c.glow.mesh(glow, true));
+    group.add(c.lit.mesh(lit, false, true), trim, c.wall.mesh(wall, true, true), c.road.mesh(road, true), c.walk.mesh(walk, true), c.glass.mesh(glass, true), c.glow.mesh(glow, true));
     if (c.grass.pos.length) group.add(c.grass.mesh(grass, true));
     if (c.water.pos.length) group.add(c.water.mesh(water, true));
   }
   return { group, props, trims };
+}
+
+let grid: THREE.CanvasTexture | undefined;
+/** Lưới cửa sổ mờ cho nhà ở chân trời. */
+function windowGrid() {
+  if (grid) return grid;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = c.height = 64;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#c4cad2';
+  for (let x = 0; x < 3; x++) for (let y = 0; y < 2; y++) g.fillRect(x * 21.3 + 4, y * 32 + 8, 13, 17);
+  grid = new THREE.CanvasTexture(c);
+  grid.wrapS = grid.wrapT = THREE.RepeatWrapping;
+  grid.anisotropy = 4;
+  grid.colorSpace = THREE.SRGBColorSpace;
+  return grid;
 }
 
 /** Hình bóng thành phố ở chân trời, đi theo camera. */
@@ -372,13 +437,17 @@ export function buildSkyline(def: RaceDef): THREE.Mesh {
   for (let i = 0; i < 90; i++) {
     const a = (i / 90) * Math.PI * 2, r = 620, wd = 18 + rng() * 30, h = 25 + rng() ** 3 * 150;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, tx = -Math.sin(a) * wd, tz = Math.cos(a) * wd;
-    q.add([x - tx, -30, z - tz], [x + tx, -30, z + tz], [x + tx * 0.8, h, z + tz * 0.8], [x - tx * 0.8, h, z - tz * 0.8], theme.skyline, 0.92 + rng() * 0.12);
+    // càng gần chân trời càng chìm vào sương; vài tòa có thêm tầng thu nhỏ trên đỉnh
+    const k = 0.84 + rng() * 0.14, tile = (w0: number, y0: number, y1: number): UV => [-w0 / 9, y0 / 7, w0 / 9, y1 / 7];
+    const tier = (w0: number, y0: number, y1: number) => { const r0 = w0 / wd; q.add([x - tx * r0, y0, z - tz * r0], [x + tx * r0, y0, z + tz * r0], [x + tx * r0, y1, z + tz * r0], [x - tx * r0, y1, z - tz * r0], theme.skyline, y0 < 0 ? 1.12 : k, tile(w0, y0, y1), k); };
+    tier(wd * 0.85, -30, h);
+    if (rng() < 0.45) { tier(wd * 0.55, h, h * 1.18); if (h > 70) tier(1.2, h * 1.18, h * 1.4); }
     if (def.time !== 'morning') for (let k = 0; k < 7; k++) {
       const t = rng() * 1.2 - 0.6, y = rng() * h * 0.9, d = 0.995;
       q.add([(x + tx * t) * d, y, (z + tz * t) * d], [(x + tx * (t + 0.06)) * d, y, (z + tz * (t + 0.06)) * d], [(x + tx * (t + 0.06)) * d, y + 2.5, (z + tz * (t + 0.06)) * d], [(x + tx * t) * d, y + 2.5, (z + tz * t) * d], 0xffd890, 0.7);
     }
   }
-  const m = q.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), false);
+  const m = q.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, map: windowGrid(), fog: false, side: THREE.DoubleSide }), true);
   m.frustumCulled = false;
   return m;
 }

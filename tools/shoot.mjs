@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith('--')), [out, quality = 'high'] = args.filter((a) => !a.startsWith('--'));
 const phone = flags.includes('--phone'), only = flags.find((f) => f.startsWith('--only='))?.slice(7).split(',').map(Number);
-const SHOTS = [[0, 14, 'sang-1'], [0, 45, 'sang-2'], [1, 20, 'mua-1'], [1, 44, 'mua-2'], [2, 12, 'dem-1'], [2, 40, 'dem-2'], [0, 45, 'nga', 0.35], [0, 53, 'cong-vien'], [2, 56, 'cong-vien-dem']];
+const SHOTS = [[0, 14, 'sang-1'], [0, 45, 'sang-2'], [1, 20, 'mua-1'], [1, 44, 'mua-2'], [2, 12, 'dem-1'], [2, 40, 'dem-2'], [0, 45, 'nga', 0.35], [0, 53, 'cong-vien'], [2, 56, 'cong-vien-dem'], [0, 95, 'cao-oc']];
 
 const profile = mkdtempSync(join(tmpdir(), 'road-shoot-')), port = 9300 + Math.floor(Math.random() * 600);
 const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
