@@ -79,8 +79,8 @@ class Part:
             f = self.bm.faces.new([vs[i] for i in tri]); f.smooth = True
             for l in f.loops: l[self.uv].uv = (0.5 / len(FINISH), 1 - (TINT.index(tint) + 0.5) / len(TINT))
 
-    def loft(self, pts, color, finish='plastic', tint='fixed', n=12, e=2.0, sub=0, cap=True, closed=False, sharp=50):
-        """Vỏ trơn qua các mặt cắt (x, y, z, nửa rộng, nửa cao). e lớn thì mặt cắt vuông hơn; sub thêm mặt cắt nội suy."""
+    def loft(self, pts, color, finish='plastic', tint='fixed', n=12, e=2.0, sub=0, cap=True, closed=False, sharp=50, only=None):
+        """Vỏ trơn qua các mặt cắt (x, y, z, nửa rộng, nửa cao). e lớn thì mặt cắt vuông hơn; sub thêm mặt cắt nội suy. only(góc) giữ lại một phần vòng vỏ."""
         P = [list(map(float, p)) for p in pts]
         if sub:
             Q, m = [], len(P)
@@ -115,8 +115,9 @@ class Part:
             rings.append(ring)
         for i in range(m if closed else m - 1):
             A, B = rings[i], rings[(i + 1) % m]
-            for k in range(n): b.faces.new([A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]])
-        if not closed: b.faces.new(rings[0]); b.faces.new(rings[-1])
+            for k in range(n):
+                if only is None or only(360 * (k + 1) / n): b.faces.new([A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]])
+        if not closed and only is None: b.faces.new(rings[0]); b.faces.new(rings[-1])
         return self._add(b, color, finish, tint, sharp)
 
     def tube(self, pts, r, color, finish='chrome', n=6, sub=0, tint='fixed'):

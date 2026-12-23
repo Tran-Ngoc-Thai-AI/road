@@ -136,19 +136,38 @@ export function buildCity(def: RaceDef, track: Track): { group: THREE.Group; pro
     at(s)[kind].add(a(x0, y, 0), a(x1, y1, 0), b(x1, y1, 0), b(x0, y, 0), hex, shade * l0, [x0 / t, s / t, (x1 + y1 - y) / t, (s + len) / t], shade * l1);
   };
 
+  /** Chi tiết nhỏ trên mặt đường: rãnh sát lề, nắp cống thoát nước, vết vá nhựa, mũi tên trước vạch sang đường. */
+  const roadRng = makeRng(31);
+  const detail = (s: number, crossing: boolean) => {
+    for (const k of [-1, 1]) {
+      strip('road', s, 5, k * (w - 0.5), k * w, 0.012, theme.road, 0.72);
+      if (s % 30 === 0) {
+        strip('road', s + 1, 0.9, k * (w - 0.5), k * (w - 0.06), 0.018, 0x1c1c20);
+        for (let i = 0; i < 4; i++) strip('road', s + 1.1 + i * 0.2, 0.09, k * (w - 0.46), k * (w - 0.1), 0.024, 0x77777c);
+      }
+    }
+    if (roadRng() < 0.16) { const x = (roadRng() * 2 - 1) * (w - 2.6), hw = 0.5 + roadRng() * 0.9; strip('road', s + roadRng(), 1.4 + roadRng() * 2.4, x - hw, x + hw, 0.012, theme.road, 0.74 + roadRng() * 0.1); }
+    if (crossing) for (const x of [-0.75, -0.25, 0.25, 0.75].map((k) => k * w)) {
+      const dir = x > 0 ? 1 : -1, tail = x > 0 ? s - 16 : s + 19, h = tail + dir * 2.2, a = frameAt(track, h, 1), b = frameAt(track, h + dir * 1.3, 1);
+      strip('road', Math.min(tail, h), 2.2, x - 0.09, x + 0.09, 0.02, 0xe8e8e8);
+      at(h).road.add(a(x - 0.38, 0.02, 0), a(x + 0.38, 0.02, 0), b(x, 0.02, 0), b(x, 0.02, 0), 0xe8e8e8, lamp(h));
+    }
+  };
+
   const pave = () => {
     for (let s = 0; s < track.total; s += 5) {
-      const zone = track.segmentAt(s).zone, patch = 0.94 + rng() * 0.1;
+      const zone = track.segmentAt(s).zone, patch = 0.94 + rng() * 0.1, crossing = s % 250 === 100 && zone !== 'bridge';
       strip('road', s, 5, -w, w, 0, theme.road, patch);
-      if (s % 10 === 0) for (const x of [-0.12, 0.12]) strip('road', s, 6, x - 0.06, x + 0.06, 0.02, 0xf2c94c);
-      if (s % 10 === 0) for (const x of [-w / 2, w / 2]) strip('road', s, 3, x - 0.06, x + 0.06, 0.02, 0xe8e8e8);
+      detail(s, crossing);
+      if (s % 10 === 0 && !crossing) for (const x of [-0.12, 0.12]) strip('road', s, 6, x - 0.06, x + 0.06, 0.02, 0xf2c94c);
+      if (s % 10 === 0 && !crossing) for (const x of [-w / 2, w / 2]) strip('road', s, 3, x - 0.06, x + 0.06, 0.02, 0xe8e8e8);
       for (const k of [-1, 1]) {
         strip('walk', s, 5, k * w, k * w, 0, 0xc9c2b4, 1, 0.12);
         strip('walk', s, 5, k * w, k * edge, 0.12, zone === 'bridge' ? 0x8f8c88 : s % 10 ? 0xb39a86 : 0xa88d79);
         if (zone === 'park') for (const [a, b] of [[0, 8], [8, 75 - edge]]) strip('grass', s, 5, k * (edge + a), k * (edge + b), 0.05, 0x7fae4e, (night ? 0.6 : 1) * (a ? 0.86 : 0.95 + rng() * 0.1));
         else if (zone !== 'bridge') strip('walk', s, 5, k * edge, k * 75, 0.05, 0x8d8474);
       }
-      if (s % 250 === 100 && zone !== 'bridge') for (let x = -w + 0.6; x < w - 0.5; x += 1.1) strip('road', s, 3, x, x + 0.6, 0.025, 0xf0f0f0);
+      if (crossing) for (let x = -w + 0.6; x < w - 0.5; x += 1.1) strip('road', s, 3, x, x + 0.6, 0.025, 0xf0f0f0);
     }
   };
 
