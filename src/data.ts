@@ -28,6 +28,9 @@ export type RaceDef = {
   rivalV: number;
   /** cảnh sát xuất hiện khi người chơi đi được các phần này của chặng */
   cops: number[]; copV: number;
+  /** thưởng hạng 1, 2, 3 và tiền phạt khi bị bắt */
+  prizes: [number, number, number]; fine: number;
+  desc: string;
   segments: Segment[];
 };
 
@@ -36,7 +39,8 @@ const R = (r: number) => 1 / r;
 
 export const RACES: RaceDef[] = [
   {
-    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 100 * KMH, cops: [0.55], copV: 106 * KMH,
+    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 100 * KMH, cops: [0.55], copV: 106 * KMH, prizes: [2_500_000, 1_500_000, 1_000_000], fine: 500_000,
+    desc: 'Đường rộng, chợ đông, nắng đẹp. Hợp để làm quen.',
     segments: [
       { len: 400, curve: 0, zone: 'houses' }, { len: 250, curve: R(420), zone: 'houses' },
       { len: 350, curve: 0, zone: 'market' }, { len: 300, curve: -R(320), zone: 'houses' },
@@ -46,7 +50,8 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 114 * KMH, cops: [0.35], copV: 118 * KMH,
+    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 114 * KMH, cops: [0.35], copV: 118 * KMH, prizes: [4_000_000, 2_500_000, 1_500_000], fine: 1_000_000,
+    desc: 'Đường trơn, thắng sớm vào. Có cầu qua sông.',
     segments: [
       { len: 350, curve: 0, zone: 'houses' }, { len: 260, curve: -R(260), zone: 'houses' },
       { len: 240, curve: R(240), zone: 'market' }, { len: 250, curve: 0, zone: 'park' },
@@ -58,7 +63,8 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 130 * KMH, cops: [0.25, 0.65], copV: 134 * KMH,
+    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 130 * KMH, cops: [0.25, 0.65], copV: 134 * KMH, prizes: [8_000_000, 5_000_000, 3_000_000], fine: 2_000_000,
+    desc: 'Cua gắt, xe đông, hai anh cảnh sát thức khuya.',
     segments: [
       { len: 350, curve: 0, zone: 'tower' }, { len: 220, curve: R(170), zone: 'tower' },
       { len: 260, curve: 0, zone: 'houses' }, { len: 220, curve: -R(150), zone: 'houses' },
@@ -92,6 +98,8 @@ export const HAZARDS: Record<HazardType, { len: number; wid: number }> = {
   cafe: { len: 2.6, wid: 1.8 },
   stall: { len: 2.6, wid: 1.8 },
 };
+
+export const REPAIR_COST = 500_000;
 
 export const FALL_TIME = 3;
 

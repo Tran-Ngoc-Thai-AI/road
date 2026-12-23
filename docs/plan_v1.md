@@ -94,7 +94,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` (gồm kiểm tra kiểu) �
 | ✅ 3. Đối thủ và đánh nhau | 7 đối thủ, đấm, đá, thứ hạng, về đích | Tầm đánh, thời gian chờ, xếp hạng, đá vào xe đang chạy thì ngã | Hoàn thành một chặng có thứ hạng đúng |
 | ✅ 4. Sài Gòn | Nhà ống, biển hiệu, dây điện, xe bánh mì, quán vỉa hè, người đi bộ, chợ, cầu, 3 thời điểm trong ngày, mưa | Cả 3 tuyến hợp lệ, không có vật cản chặn kín đường | Ảnh 3 chặng khác nhau rõ, chữ có dấu đúng |
 | ✅ 5. Cảnh sát | Xuất hiện, đuổi, bắt, đèn chớp | Bắt đúng điều kiện, thoát được khi chạy nhanh | Bị bắt và trốn thoát đều xảy ra khi chơi thử |
-| 6. Tiền và menu | Màn hình chính, chọn chặng, cửa hàng, kết quả, tạm dừng, lưu game | Thưởng, phạt, mua xe thiếu tiền, dữ liệu lưu hỏng | Tải lại trang vẫn còn tiền, xe và chặng đã mở |
+| ✅ 6. Tiền và menu | Màn hình chính, chọn chặng, cửa hàng, kết quả, tạm dừng, lưu game | Thưởng, phạt, mua xe thiếu tiền, dữ liệu lưu hỏng | Tải lại trang vẫn còn tiền, xe và chặng đã mở |
 | 7. Cảm ứng và âm thanh | Nút cảm ứng, nhắc xoay ngang, tự tạm dừng khi ẩn tab, tiếng máy, còi, va chạm, còi hú, nút tắt tiếng | Nhấn nhiều nút cùng lúc, thả nút khi mất focus | Chơi hết một chặng ở chế độ giả lập điện thoại |
 | 8. Cân bằng và hiệu năng | Người lái tự động chạy thử nhiều seed, chỉnh số, giảm chi tiết khi máy chậm, README | Người lái tự động về đích cả 3 chặng với 20 seed | Đạt các mục tiêu bên dưới |
 

@@ -46,7 +46,7 @@ export type RaceState = {
   vehicles: Vehicle[]; hazards: Hazard[];
   /** sự kiện của bước vừa chạy, cho âm thanh và giao diện */
   events: RaceEvent[];
-  result: null | { kind: 'finish'; place: number } | { kind: 'wrecked' | 'busted' };
+  result: null | { kind: 'finish'; place: number } | { kind: 'wrecked' } | { kind: 'busted' };
 };
 
 function makeRider(name: string, bike: BikeDef, s: number, x: number, aggression = 0): Rider {

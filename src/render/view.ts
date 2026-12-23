@@ -172,6 +172,18 @@ export class RaceView {
       this.rain.position.y -= k * 14;
     }
   }
+
+  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (LIT, ảnh biển hiệu) được giữ lại. */
+  dispose() {
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) {
+        o.geometry.dispose();
+        if (o.material !== LIT) o.material.dispose();
+      }
+    });
+    (this.scene.background as THREE.Texture).dispose();
+  }
 }
 
 function sky(top: string, horizon: number) {

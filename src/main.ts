@@ -3,40 +3,117 @@ import * as THREE from 'three';
 import { BIKES, DT, RACES } from './data';
 import { readInput } from './input';
 import { RaceView } from './render/view';
+import { buyBike, loadSave, type Save, settle, storeSave } from './save';
 import { autopilot } from './sim/ai';
-import { createRace, stepRace } from './sim/race';
-import { Hud } from './ui';
+import { createRace, type Input, type RaceState, stepRace } from './sim/race';
+import { hideScreen, homeHtml, Hud, pauseHtml, resultHtml, shopHtml, showScreen } from './ui';
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector<HTMLCanvasElement>('#game')!, antialias: true });
-const st = createRace(RACES[Number(new URLSearchParams(location.search).get('r') ?? 0)], BIKES[0], 1);
-const view = new RaceView(st);
-const hud = new Hud(st);
-const dev = { st, renderer, bot: false };
+
+let save = loadSave();
+let mode: 'menu' | 'race' | 'paused' | 'over' = 'menu';
+let raceIndex = 0;
+let st: RaceState;
+let view: RaceView | undefined;
+let hud: Hud | undefined;
+/** thời gian đã trôi từ lúc chặng kết thúc, để xem nốt cảnh trước khi hiện bảng kết quả */
+let after = 0;
 
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
-  view.camera.aspect = innerWidth / innerHeight;
+  if (view) view.camera.aspect = innerWidth / innerHeight;
 }
 addEventListener('resize', resize);
-resize();
+
+function load(index: number, seed: number) {
+  view?.dispose();
+  hud?.remove();
+  hud = undefined;
+  st = createRace(RACES[index], BIKES.find((b) => b.id === save.bike)!, seed);
+  view = new RaceView(st);
+  after = 0;
+  resize();
+  Object.assign(dev, { st });
+}
+
+function startRace(index: number) {
+  raceIndex = index;
+  hideScreen();
+  load(index, Math.floor(Math.random() * 1e9));
+  hud = new Hud(st);
+  mode = 'race';
+}
+
+function commit(next: Save) { save = next; return storeSave(save); }
+
+/** Phía sau menu là một ván chạy tự động. */
+function demo() {
+  if (mode !== 'menu') { mode = 'menu'; load(0, 7); st.time = 0; st.cops = []; }
+}
+
+const actions: Record<string, (arg: string) => void> = {
+  home: () => { demo(); showScreen('home', homeHtml(save), actions); },
+  shop: () => { demo(); showScreen('shop', shopHtml(save), actions); },
+  race: (i) => startRace(Number(i)),
+  retry: () => startRace(raceIndex),
+  resume: () => { hideScreen(); mode = 'race'; },
+  mute: () => { commit({ ...save, muted: !save.muted }); actions.home(''); },
+  ride: (id) => { commit({ ...save, bike: id }); actions.shop(''); },
+  buy: (id) => { const next = buyBike(save, id); if (next) commit(next); actions.shop(''); },
+};
+
+function pause() {
+  if (mode !== 'race' || st.result) return;
+  mode = 'paused';
+  showScreen('pause', pauseHtml(), actions);
+}
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape' || e.repeat) return;
+  if (mode === 'paused') actions.resume(''); else pause();
+});
+
+function playerInput(): Input {
+  if (mode === 'race' && !st.result && !dev.bot) return readInput();
+  // menu, hoặc đã xong chặng: xe tự chạy
+  return autopilot(st, st.player, 2, st.result && mode !== 'menu' ? 12 : 99);
+}
 
 function step() {
-  stepRace(st, dev.bot ? { ...autopilot(st, st.player, 2, 99), punch: true } : readInput());
-  for (const e of st.events) if (e.type === 'go') hud.toast('CHẠY!');
-  for (const e of st.events) { if (e.type === 'siren') hud.toast('CẢNH SÁT!'); if (e.type === 'escaped') hud.toast('CẮT ĐUÔI!'); }
-  if (st.result?.kind === 'busted') hud.toast('BỊ BẮT!');
-  if (st.result?.kind === 'finish') hud.toast(`HẠNG ${st.result.place}`);
+  stepRace(st, playerInput());
+  if (mode === 'menu') {
+    if (st.result) { mode = 'over'; demo(); }
+    return;
+  }
+  for (const e of st.events) {
+    if (e.type === 'go') hud!.toast('Chạy!');
+    else if (e.type === 'siren') hud!.toast('Cảnh sát!');
+    else if (e.type === 'escaped') hud!.toast('Cắt đuôi!');
+  }
+  if (!st.result || mode !== 'race') return;
+  if (after === 0) hud!.toast(st.result.kind === 'finish' ? `Hạng ${st.result.place}!` : st.result.kind === 'busted' ? 'Bị bắt!' : 'Xe nát!', 3);
+  after += DT;
+  if (after < 2) return;
+  mode = 'over';
+  const o = settle(save, raceIndex, st.result), stored = commit(o.save);
+  showScreen('result', resultHtml(o, raceIndex, st.result, stored), actions);
 }
+
+const dev = { st: undefined as RaceState | undefined, renderer, bot: false };
+if (import.meta.env.DEV) Object.assign(window, { __game: dev });
+
+mode = 'over';
+actions.home('');
 
 let last = 0, acc = 0;
 renderer.setAnimationLoop((now) => {
-  acc += Math.min((now - last) / 1000, 0.1);
+  const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
-  while (acc >= DT) { step(); acc -= DT; }
-  view.update(acc / DT);
-  renderer.render(view.scene, view.camera);
-  hud.update(st);
+  if (mode !== 'paused') {
+    acc += dt;
+    while (acc >= DT) { step(); acc -= DT; }
+  }
+  view!.update(acc / DT);
+  renderer.render(view!.scene, view!.camera);
+  hud?.update(st);
 });
-
-if (import.meta.env.DEV) Object.assign(window, { __game: dev });

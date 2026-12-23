@@ -1,4 +1,5 @@
-import { MAX_STAMINA, START_S } from './data';
+import { BIKES, MAX_STAMINA, RACES, START_S } from './data';
+import type { Outcome, Save } from './save';
 import { kmh, placeOf, type RaceState, targetOf } from './sim/race';
 
 export const root = document.querySelector<HTMLDivElement>('#ui')!;
@@ -63,4 +64,76 @@ export class Hud {
   }
 
   remove() { this.el.remove(); }
+}
+
+/** Hiện một màn hình menu. Nút có data-act="tên:tham số" sẽ gọi actions.tên(tham số). */
+export function showScreen(name: string, html: string, actions: Record<string, (arg: string) => void>) {
+  hideScreen();
+  const el = document.createElement('div');
+  el.className = `screen ${name}`;
+  el.innerHTML = html;
+  el.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (!btn) return;
+    const [act, arg = ''] = btn.dataset.act!.split(':');
+    actions[act](arg);
+  });
+  root.append(el);
+  (el.querySelector<HTMLElement>('.primary') ?? el.querySelector<HTMLElement>('button:not([disabled])'))?.focus({ preventScroll: true });
+}
+export function hideScreen() { root.querySelector('.screen')?.remove(); }
+
+const wallet = (s: Save) => `<p class="wallet">Trong ví <b>${vnd(s.money)}</b></p>`;
+const TIMES = { morning: 'Sáng', rain: 'Chiều mưa', night: 'Đêm' };
+
+export const homeHtml = (s: Save) => `
+  <header><h1>Quái Xế <em>Sài Gòn</em></h1>${wallet(s)}</header>
+  <section class="cards">${RACES.map((r, i) => {
+    const locked = i >= s.unlocked, best = s.best[r.id], next = i === s.unlocked - 1;
+    return `<button class="card ${r.time} ${next ? 'primary' : ''}" data-act="race:${i}" ${locked ? 'disabled' : ''}>
+      <small>${TIMES[r.time]} · ${r.segments.reduce((a, g) => a + g.len, 0) / 1000} km</small>
+      <strong>${r.name}</strong>
+      <span>${locked ? `Về top 3 ở ${RACES[i - 1].name} để mở` : r.desc}</span>
+      <b>${locked ? 'Chưa mở' : best ? `Tốt nhất: hạng ${best}` : `Hạng 1 được ${vnd(r.prizes[0])}`}</b>
+    </button>`;
+  }).join('')}</section>
+  <footer>
+    <button data-act="shop">Tiệm xe</button>
+    <button data-act="mute" aria-pressed="${s.muted}">${s.muted ? 'Bật tiếng' : 'Tắt tiếng'}</button>
+    <p class="keys"><kbd>W</kbd> ga <kbd>S</kbd> thắng <kbd>A</kbd><kbd>D</kbd> lái <kbd>J</kbd> đấm <kbd>K</kbd> đá <kbd>Esc</kbd> tạm dừng</p>
+  </footer>`;
+
+const stat = (label: string, v: number) => `<label>${label}<span class="bar"><i class="stamina" style="width:${Math.round(v * 100)}%"></i></span></label>`;
+export const shopHtml = (s: Save) => `
+  <header><h1>Tiệm xe</h1>${wallet(s)}</header>
+  <section class="cards">${BIKES.map((b) => {
+    const owned = s.bikes.includes(b.id), riding = s.bike === b.id;
+    const top = BIKES.at(-1)!;
+    return `<div class="card bike" style="--xe:#${b.color.toString(16).padStart(6, '0')}">
+      <strong>${b.name}</strong><span>${b.desc}</span>
+      <div class="stats">${stat('Tốc độ', b.vmax / top.vmax)}${stat('Tăng tốc', b.accel / top.accel)}${stat('Độ bám', b.grip / top.grip)}${stat('Độ bền', b.durability / top.durability)}</div>
+      ${riding ? '<button disabled>Đang chạy</button>' : owned ? `<button data-act="ride:${b.id}">Lấy xe này</button>`
+        : `<button data-act="buy:${b.id}" ${s.money < b.price ? 'disabled' : ''}>${s.money < b.price ? `Thiếu ${vnd(b.price - s.money)}` : `Mua ${vnd(b.price)}`}</button>`}
+    </div>`;
+  }).join('')}</section>
+  <footer><button class="primary" data-act="home">Chọn chặng</button></footer>`;
+
+export const pauseHtml = () => `
+  <div class="panel"><h2>Tạm dừng</h2>
+    <button class="primary" data-act="resume">Chạy tiếp</button><button data-act="retry">Chạy lại từ đầu</button><button data-act="home">Bỏ cuộc</button>
+  </div>`;
+
+export function resultHtml(o: Outcome, raceIndex: number, result: NonNullable<RaceState['result']>, saved: boolean) {
+  const race = RACES[raceIndex];
+  const [title, note] = result.kind === 'busted' ? ['Bị bắt rồi!', 'Giấy tờ đâu, cho xem nào.']
+    : result.kind === 'wrecked' ? ['Xe nát rồi!', 'Dắt bộ về tiệm sửa xe thôi.']
+      : result.place === 1 ? ['Về nhất!', 'Cả phố ra đứng xem.']
+        : result.place <= 3 ? [`Hạng ${result.place}!`, 'Đủ để khoe với xóm.'] : [`Hạng ${result.place}`, 'Phải vào top 3 mới có thưởng.'];
+  const money = o.change > 0 ? `<p class="gain">+${vnd(o.change)}</p>` : o.change < 0 ? `<p class="loss">−${vnd(-o.change)} ${result.kind === 'busted' ? 'tiền phạt' : 'tiền sửa xe'}</p>` : '';
+  const next = result.kind === 'finish' && result.place <= 3 && raceIndex + 1 < RACES.length;
+  return `<div class="panel"><small>${race.name}</small><h2>${title}</h2><p>${note}</p>${money}${wallet(o.save)}
+    ${o.unlockedNew ? `<p>Đã mở chặng <b>${RACES[raceIndex + 1].name}</b></p>` : ''}
+    ${saved ? '' : '<p class="loss">Trình duyệt không cho lưu, tiến trình sẽ mất khi đóng trang.</p>'}
+    ${next ? `<button class="primary" data-act="race:${raceIndex + 1}">Chặng tiếp theo</button>` : ''}
+    <button class="${next ? '' : 'primary'}" data-act="retry">Chạy lại</button><button data-act="shop">Tiệm xe</button><button data-act="home">Về nhà</button></div>`;
 }
