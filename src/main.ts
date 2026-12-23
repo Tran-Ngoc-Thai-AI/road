@@ -157,7 +157,7 @@ function shot(index: number, seconds: number, fall = 0, seed = 11) {
   return { s: Math.round(st.player.s), down: st.player.down, result: st.result };
 }
 
-const dev = { st: undefined as RaceState | undefined, renderer, bot: false, shot };
+const dev = { st: undefined as RaceState | undefined, renderer, bot: false, speed: 1, shot };
 if (import.meta.env.DEV) Object.assign(window, { __game: dev });
 
 let last = 0, acc = 0;
@@ -166,7 +166,7 @@ function frame(now: number) {
   last = now;
   watchSpeed(dt);
   if (mode !== 'paused') {
-    acc += dt;
+    acc += dt * dev.speed;
     while (acc >= DT) { step(); acc -= DT; }
   }
   view!.update(acc / DT);

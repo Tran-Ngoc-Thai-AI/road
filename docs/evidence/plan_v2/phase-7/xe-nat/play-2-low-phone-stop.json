@@ -1,0 +1,33 @@
+{
+ "race": 2,
+ "quality": "low",
+ "phone": true,
+ "stop": true,
+ "firstSeenAt": {
+  "stop": 1322,
+  "chase": 1354,
+  "down": 1354
+ },
+ "s": 1354,
+ "time": 190,
+ "police": false,
+ "down": true,
+ "chase": false,
+ "result": {
+  "kind": "wrecked"
+ },
+ "panel": "Đêm Sài Gòn\nXe nát rồi!\n\nDắt bộ về tiệm sửa xe thôi.\n\nTrong ví 0đ\n\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 0,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {},
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}

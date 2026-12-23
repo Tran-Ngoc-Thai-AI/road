@@ -1,0 +1,31 @@
+{
+ "race": 0,
+ "quality": "high",
+ "phone": false,
+ "stop": false,
+ "firstSeenAt": {},
+ "s": 3121,
+ "time": 103,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 1
+ },
+ "panel": "Sáng Chợ Lớn\nVề nhất!\n\nCả phố ra đứng xem.\n\n+2.500.000đ\n\nTrong ví 2.500.000đ\n\nChặng tiếp theo\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 2500000,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "cholon": 1
+  },
+  "muted": true,
+  "quality": "high"
+ },
+ "console": [],
+ "remote": []
+}

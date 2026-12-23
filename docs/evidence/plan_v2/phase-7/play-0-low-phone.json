@@ -1,0 +1,34 @@
+{
+ "race": 0,
+ "quality": "low",
+ "phone": true,
+ "stop": false,
+ "firstSeenAt": {
+  "down": 1560,
+  "chase": 2704
+ },
+ "s": 3128,
+ "time": 121,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 8
+ },
+ "panel": "Sáng Chợ Lớn\nHạng 8\n\nPhải vào top 3 mới có thưởng.\n\nTrong ví 0đ\n\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 0,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "cholon": 8
+  },
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}

@@ -3,79 +3,79 @@
  "phone": false,
  "memory": [
   {
-   "geometries": 129,
-   "textures": 26,
-   "programs": 27
+   "geometries": 218,
+   "textures": 28,
+   "programs": 30
   },
   {
-   "geometries": 133,
-   "textures": 29,
-   "programs": 36
-  },
-  {
-   "geometries": 143,
+   "geometries": 224,
    "textures": 31,
-   "programs": 40
-  },
-  {
-   "geometries": 129,
-   "textures": 29,
-   "programs": 37
-  },
-  {
-   "geometries": 133,
-   "textures": 29,
    "programs": 42
   },
   {
-   "geometries": 143,
+   "geometries": 235,
+   "textures": 33,
+   "programs": 46
+  },
+  {
+   "geometries": 218,
    "textures": 31,
-   "programs": 40
+   "programs": 43
   },
   {
-   "geometries": 129,
-   "textures": 29,
-   "programs": 37
-  },
-  {
-   "geometries": 133,
-   "textures": 29,
-   "programs": 42
-  },
-  {
-   "geometries": 143,
+   "geometries": 224,
    "textures": 31,
-   "programs": 40
+   "programs": 48
   },
   {
-   "geometries": 129,
-   "textures": 29,
-   "programs": 37
+   "geometries": 235,
+   "textures": 33,
+   "programs": 46
+  },
+  {
+   "geometries": 218,
+   "textures": 31,
+   "programs": 43
+  },
+  {
+   "geometries": 224,
+   "textures": 31,
+   "programs": 48
+  },
+  {
+   "geometries": 235,
+   "textures": 33,
+   "programs": 46
+  },
+  {
+   "geometries": 218,
+   "textures": 31,
+   "programs": 43
   }
  ],
  "live": [
   {
    "race": 0,
-   "s": 362,
+   "s": 361,
    "v": 112,
-   "fps": 120,
-   "p99ms": 8.7,
+   "fps": 119,
+   "p99ms": 8.8,
    "pixelRatio": 1
   },
   {
    "race": 1,
-   "s": 360,
+   "s": 357,
    "v": 112,
-   "fps": 120,
-   "p99ms": 8.7,
+   "fps": 116,
+   "p99ms": 16.7,
    "pixelRatio": 1
   },
   {
    "race": 2,
-   "s": 358,
+   "s": 359,
    "v": 112,
-   "fps": 120,
-   "p99ms": 8.5,
+   "fps": 114,
+   "p99ms": 16.7,
    "pixelRatio": 1
   }
  ],

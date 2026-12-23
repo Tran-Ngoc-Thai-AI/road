@@ -1,7 +1,8 @@
 // Chụp 6 vị trí cố định và đo hiệu năng bằng một Chrome riêng. Cần `npm run dev -- --port 5199` đang chạy.
 // Dùng: node tools/shoot.mjs <thư mục ra> [high|low] [--phone] [--only=0,3] [--noperf]
 // --parts: liệt kê các lưới nhiều tam giác nhất trong từng cảnh.
-// --live: thay vì chụp, đổi chặng 10 lần xem bộ nhớ GPU có phình không, rồi để máy tự lái mỗi chặng 12 giây và đo fps.
+// --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps. --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
+// --play=<chặng> [--stop]: máy tự lái trọn chặng ở tốc độ nhanh tới bảng kết quả, chụp lúc ngã, lúc cảnh sát đuổi và lúc xong. --stop: dừng xe khi cảnh sát bám theo để bị bắt (dẹp hết xe cộ, kẻo bị tông nát xe trước).
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,14 +61,20 @@ try {
   await send('Page.navigate', { url: 'http://localhost:5199/' });
   for (let i = 0; !(await run('!!window.__game?.st')); i++) { if (i > 40) throw new Error(`game không tải xong: ${log.join('; ')}`); await sleep(200); }
   mkdirSync(out, { recursive: true });
-  if (flags.includes('--live')) {
-    const memory = [], live = [];
+  if (flags.includes('--switch')) {
+    const memory = [];
     for (let i = 0; i < 10; i++) {
       await run(`__game.shot(${i % 3}, 1)`);
       await sleep(400);
       memory.push(await run('({ ...__game.renderer.info.memory, programs: __game.renderer.info.programs.length })'));
     }
-    await run('__game.bot = true');
+    const report = JSON.stringify({ quality, phone, memory, console: log, remote: [...remote] }, null, 1);
+    writeFileSync(join(out, `switch-${quality}${phone ? '-phone' : ''}.json`), report);
+    console.log(report);
+    finish(0);
+  }
+  if (flags.includes('--live')) {
+    const live = [];
     for (let i = 0; i < 3; i++) {
       await send('Page.reload'); await sleep(500);
       for (let k = 0; !(await run('!!window.__game?.st')); k++) { if (k > 40) throw new Error('game không tải lại được'); await sleep(200); }
@@ -87,9 +94,28 @@ try {
       const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
       writeFileSync(join(out, `live-${i}${phone ? '-phone' : ''}.jpg`), Buffer.from(result.data, 'base64'));
     }
-    const report = JSON.stringify({ quality, phone, memory, live, console: log, remote: [...remote] }, null, 1);
+    const report = JSON.stringify({ quality, phone, live, console: log, remote: [...remote] }, null, 1);
     writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}.json`), report);
     console.log(report);
+    finish(0);
+  }
+  const play = flags.find((f) => f.startsWith('--play='))?.slice(7);
+  if (play) {
+    const stop = flags.includes('--stop'), tag = `${play}-${quality}${phone ? '-phone' : ''}${stop ? '-stop' : ''}`, seen = {};
+    const snap = async (name) => writeFileSync(join(out, `play-${tag}-${name}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).result.data, 'base64'));
+    await run(`document.querySelector('[data-act="race:${play}"]').click(); __game.bot = true; __game.speed = 9;`);
+    let now;
+    for (;;) {
+      now = await run(`(() => { const st = __game.st, p = st.player; return { s: Math.round(p.s), time: Math.round(st.time), police: st.cops.some((c) => c.phase === 'chase'), down: p.down > 0, chase: st.cops.some((c) => c.phase === 'chase' && Math.abs(c.rider.s - p.s) < 12), result: st.result, panel: document.querySelector('.screen.result')?.innerText }; })()`);
+      for (const k of ['down', 'chase']) if (now[k] && !seen[k]) { seen[k] = now.s; await run('__game.speed = 0'); await sleep(100); await snap(k); await run('__game.speed = 9'); }
+      if (stop && now.police && !seen.stop) { seen.stop = now.s; await run(`setInterval(() => { __game.st.vehicles = []; }, 50); __game.bot = false; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }))`); }
+      if (now.panel) break;
+      await sleep(60);
+    }
+    await sleep(300); await snap('result');
+    const report = JSON.stringify({ race: +play, quality, phone, stop, firstSeenAt: seen, ...now, save: JSON.parse(await run(`localStorage.getItem('quai-xe-sai-gon')`)), console: log, remote: [...remote] }, null, 1);
+    writeFileSync(join(out, `play-${tag}.json`), report);
+    console.log(report.replace(/\s+/g, ' '));
     finish(0);
   }
   const perf = {};

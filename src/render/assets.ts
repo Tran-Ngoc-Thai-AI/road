@@ -36,9 +36,14 @@ export const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, dept
 export function readModel(scene: THREE.Object3D) {
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    const geometry: THREE.BufferGeometry = o.geometry, c = geometry.getAttribute('color'), rgb = new Float32Array(c.count * 3);
-    for (let i = 0; i < c.count; i++) rgb.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); // bỏ kênh alpha không dùng
-    geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    const geometry: THREE.BufferGeometry = o.geometry;
+    // file lưu số nguyên cho nhẹ, đổi về số thực để còn gộp và xoay được
+    for (const [name, a] of Object.entries(geometry.attributes)) {
+      const v = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < v.length; i++) v[i] = a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize);
+      geometry.setAttribute(name, new THREE.BufferAttribute(v, a.itemSize));
+    }
+    geometry.scale(o.scale.x, o.scale.y, o.scale.z);
     models[o.name] = { geometry, position: o.position };
   });
 }

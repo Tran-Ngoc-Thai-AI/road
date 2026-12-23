@@ -1,0 +1,58 @@
+{
+ "quality": "low",
+ "phone": true,
+ "memory": [
+  {
+   "geometries": 167,
+   "textures": 14,
+   "programs": 11
+  },
+  {
+   "geometries": 173,
+   "textures": 17,
+   "programs": 20
+  },
+  {
+   "geometries": 184,
+   "textures": 19,
+   "programs": 21
+  },
+  {
+   "geometries": 167,
+   "textures": 17,
+   "programs": 18
+  },
+  {
+   "geometries": 173,
+   "textures": 17,
+   "programs": 23
+  },
+  {
+   "geometries": 184,
+   "textures": 19,
+   "programs": 21
+  },
+  {
+   "geometries": 167,
+   "textures": 17,
+   "programs": 18
+  },
+  {
+   "geometries": 173,
+   "textures": 17,
+   "programs": 23
+  },
+  {
+   "geometries": 184,
+   "textures": 19,
+   "programs": 21
+  },
+  {
+   "geometries": 167,
+   "textures": 17,
+   "programs": 18
+  }
+ ],
+ "console": [],
+ "remote": []
+}

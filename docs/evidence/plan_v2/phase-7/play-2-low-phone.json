@@ -1,0 +1,33 @@
+{
+ "race": 2,
+ "quality": "low",
+ "phone": true,
+ "stop": false,
+ "firstSeenAt": {
+  "chase": 1557
+ },
+ "s": 5125,
+ "time": 167,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 8
+ },
+ "panel": "Đêm Sài Gòn\nHạng 8\n\nPhải vào top 3 mới có thưởng.\n\nTrong ví 0đ\n\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 0,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "dem": 8
+  },
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}

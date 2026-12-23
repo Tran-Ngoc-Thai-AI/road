@@ -1,6 +1,6 @@
 # Plan v2: nâng cấp đồ họa "Quái Xế Sài Gòn"
 
-Status: APPROVED (2026-12-24). Xong Phase 0 đến 6. Còn phần còn lại của Phase 7.
+Status: APPROVED (2026-12-24). Đã xong mọi phase.
 
 ## Context
 
@@ -104,7 +104,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` đạt, 64 test cũ không 
 | ✅ 4. Xe cộ, vật cản, người đi bộ | Xe máy thường, xe chở hàng, ba gác, ô tô, buýt, xe bánh mì, quán cà phê, sạp chợ, rào chắn, người đi bộ, gánh hàng rong | Kích thước lệch không quá 10% so với `VEHICLES` và `HAZARDS` | Không còn khối hộp nào trong phần xe và người |
 | ✅ 5. Phố Sài Gòn | Cửa sổ lõm, ban công, cửa cuốn, máy lạnh, bồn nước, chậu cây, cây xanh, cột điện, đèn đường, cầu | Cùng seed ra cùng thành phố | 3 chặng khác nhau rõ, vẫn giữ biển hiệu và dây điện |
 | ✅ 6. Hiệu ứng khi chơi | Bụi và tia lửa khi ngã, khói xả, nước bắn khi mưa, vệt sáng đèn hậu, rung camera khi trúng đòn | Số hạt không vượt giới hạn | Hiệu ứng không che đường hay đối thủ |
-| ⏸ 7. Tối ưu và nghiệm thu | Giảm tam giác ở xa, nén texture, xóa code dựng hình cũ không còn dùng, README, bộ ảnh "sau" | Tổng `dist/` không quá 8 MB | Đạt các mục tiêu bên dưới |
+| ✅ 7. Tối ưu và nghiệm thu | Giảm tam giác ở xa, nén texture, xóa code dựng hình cũ không còn dùng, README, bộ ảnh "sau" | Tổng `dist/` không quá 8 MB | Đạt các mục tiêu bên dưới |
 
 **Phụ thuộc:** 1 → 2 → các phase sau. Phase 3, 4 và 5 cần Blender nhưng không cần nhau. Phase 6 chỉ cần Phase 2. Code dựng hình cũ của phần nào chỉ bị xóa khi model mới của phần đó đã chạy.
 
@@ -157,3 +157,4 @@ Chọn cách an toàn nhất, ghi vào "Nhật ký" rồi làm tiếp. Bị kẹ
 - Phase 3: đã có Blender 5.3.1. Phiên này không có công cụ MCP `blender` (dù cổng 9876 đang mở), nên dựng bằng `blender --background --python` như phương án dự phòng. Thay vật liệu tên `Tint` bằng ô đánh dấu trong uv.y, để mỗi phần thân chỉ tốn một lệnh vẽ. Mỗi chặng gộp lưới riêng nên không cần loại trừ tài sản chung khi dọn bộ nhớ. Thêm `tools/studio.html` để xem gần model và `assetsInclude` trong `vite.config.ts` để test đọc được `.glb`.
 - Phase 4: mỗi model có thêm bản `_far` (12% số tam giác, không đổ bóng) dùng từ 32 m ở mức Cao và 15 m ở mức Thấp. Việc này vốn thuộc Phase 7, làm sớm vì số tam giác vượt mục tiêu. Phần đổi màu do shader chọn theo uv.y nên mỗi loại xe chỉ cần một lưới thay vì hai. Đèn xe ban đêm giờ là đèn của model, bỏ tấm sáng cũ. Blender MCP: server chạy và nối được vào Blender của người dùng, nhưng chưa được duyệt cho dự án nên phiên này không có công cụ.
 - Phase 5: số tam giác lúc đầu là 1,34 triệu (Cao), giảm còn tối đa 660 nghìn bằng cách cho model nhẹ đổ bóng, dựng riêng bản nhìn từ xa và bỏ đồ sau lưng camera ở mức Thấp.
+- Phase 7: model nén bằng số nguyên, dist/ từ 7,72 còn 5,79 MB. Khi thử lượt bị bắt, thấy luật chơi có sẵn từ v1: ở chặng 2 và 3, dừng xe lúc cảnh sát đang chạy nhanh thì cảnh sát phanh không kịp, dừng trước mặt 10 đến 60 m và không bắt người chơi. Không sửa vì plan cấm đổi luật chơi.

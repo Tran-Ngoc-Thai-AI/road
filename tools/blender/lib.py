@@ -3,7 +3,8 @@
 Mỗi đỉnh mang màu (COLOR_0) và một ô chất liệu (uv.x). uv.y cho biết phần nào được game đổi màu.
 Danh sách FINISH và TINT phải khớp với src/render/assets.ts.
 """
-import math, os
+import json, math, os, struct
+import numpy as np
 import bpy, bmesh
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
@@ -159,6 +160,36 @@ def to_mesh(p, name, mat):
     me.color_attributes.render_color_index = me.color_attributes.active_color_index = 0  # thiếu dòng này thì COLOR_0 toàn trắng
     return me
 
+def shrink(path):
+    """Nén .glb khoảng một nửa bằng số nguyên (KHR_mesh_quantization, GLTFLoader đọc sẵn được). Mỗi node nhận một tỉ lệ để trả vị trí về mét."""
+    raw = open(path, 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]
+    j, data = json.loads(raw[20:20 + n]), raw[28 + n:]; views, out = [], bytearray()
+    def read(i):
+        a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]
+        kind, width = {5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']], {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        return np.frombuffer(data, kind, a['count'] * width, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, width)
+    def write(i, rows, target, **info):
+        while len(out) % 4: out.append(0)
+        b = rows.tobytes(); view = dict(buffer=0, byteOffset=len(out), byteLength=len(b), target=target)
+        if target == 34962: view['byteStride'] = rows.dtype.itemsize * rows.shape[1]
+        out.extend(b); j['accessors'][i].update(bufferView=len(views), **info); views.append(view); j['accessors'][i].pop('byteOffset', None)
+    def pad(rows, width): return np.hstack([rows, np.zeros((len(rows), width - rows.shape[1]), rows.dtype)])  # mỗi đỉnh phải thẳng hàng 4 byte
+    for node in j['nodes']:
+        p = j['meshes'][node['mesh']]['primitives'][0]; at = p['attributes']
+        pos = read(at['POSITION']); k = float(np.abs(pos).max()); q = np.round(pos / k * 32767).astype('<i2')
+        nor, uv, col, idx = read(at['NORMAL']), read(at['TEXCOORD_0']), read(at['COLOR_0']), read(p['indices'])
+        node['scale'] = [k] * 3
+        write(at['POSITION'], pad(q, 4), 34962, componentType=5122, normalized=True, min=q.min(0).tolist(), max=q.max(0).tolist())
+        write(at['NORMAL'], pad(np.round(nor * 127).astype('i1'), 4), 34962, componentType=5120, normalized=True)
+        write(at['TEXCOORD_0'], pad(np.round(uv * 255).astype('u1'), 4), 34962, componentType=5121, normalized=True)
+        write(at['COLOR_0'], pad(col[:, :3], 4), 34962, type='VEC3')
+        write(p['indices'], idx, 34963)
+    while len(out) % 4: out.append(0)
+    j['bufferViews'], j['buffers'] = views, [dict(byteLength=len(out))]
+    for key in ('extensionsUsed', 'extensionsRequired'): j[key] = ['KHR_mesh_quantization']
+    head = json.dumps(j, separators=(',', ':')).encode(); head += b' ' * (-len(head) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(head) + len(out)) + struct.pack('<I4s', len(head), b'JSON') + head + struct.pack('<I4s', len(out), b'BIN\0') + out)
+
 def export(file, parts, far=0.12):
     """parts: [(Part, vị trí node)]. Mỗi Part thành một node cùng tên, kèm bản <tên>_far giảm tam giác để dùng ở xa."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -181,6 +212,7 @@ def export(file, parts, far=0.12):
             low.data.color_attributes.render_color_index = 0
     os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, file)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_yup=True, export_skins=False, export_morph=False)
+    shrink(path)
     print('EXPORT', file, os.path.getsize(path) // 1024, 'KB', tris)
 
 def preview(png, layout, eye=(3.2, 1.9, 3.6), look=(0, 0.8, 0), size=(1500, 900), lens=40):
