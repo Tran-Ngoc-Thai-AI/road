@@ -1,5 +1,6 @@
 // Chụp 6 vị trí cố định và đo hiệu năng bằng một Chrome riêng. Cần `npm run dev -- --port 5199` đang chạy.
 // Dùng: node tools/shoot.mjs <thư mục ra> [high|low] [--phone] [--only=0,3] [--noperf]
+// --parts: liệt kê các lưới nhiều tam giác nhất trong từng cảnh.
 // --live: thay vì chụp, đổi chặng 10 lần xem bộ nhớ GPU có phình không, rồi để máy tự lái mỗi chặng 12 giây và đo fps.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -98,6 +99,19 @@ try {
     await sleep(800);
     const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
     writeFileSync(join(out, `${name}${phone ? '-phone' : quality === 'low' ? '-low' : ''}.jpg`), Buffer.from(result.data, 'base64'));
+    if (flags.includes('--parts')) console.log(name, await run(`new Promise((done) => {
+      const r = __game.renderer, draw = r.render, sum = {}; let scene;
+      r.render = function (s, c) { if (s.children.length > 3) scene = s; return draw.call(this, s, c); };
+      setTimeout(() => {
+        r.render = draw;
+        scene.traverseVisible((m) => {
+          if (!m.isMesh || !m.material.visible) return;
+          const n = (m.geometry.index ?? m.geometry.attributes.position).count / 3, k = m.isInstancedMesh ? m.count : 1, key = (m.isInstancedMesh ? 'bản sao ' : 'lưới ') + n;
+          if (k) sum[key] = [(sum[key]?.[0] ?? 0) + k, (sum[key]?.[1] ?? 0) + n * k];
+        });
+        done(Object.entries(sum).sort((a, b) => b[1][1] - a[1][1]).slice(0, 24).map(([k, [c, t]]) => k + ' x' + c + ' = ' + Math.round(t / 1000) + 'k').join('; '));
+      }, 500);
+    })`));
     if (flags.includes('--noperf')) continue;
     // tắt autoReset để cộng cả lượt vẽ bóng đổ và hậu kỳ
     perf[name] = { ...at, ...(await run(`new Promise((done) => {

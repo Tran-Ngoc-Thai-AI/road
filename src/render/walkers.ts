@@ -32,7 +32,7 @@ export class Walkers {
     const mesh = (names: string[], far: boolean) => {
       const im = new THREE.InstancedMesh(dress(names.map((n) => [n, 0, 0, 0]), {}, far), MODEL, MAX * 2);
       im.frustumCulled = false;
-      im.castShadow = !far;
+      im.castShadow = !far; // người ít tam giác nên tự đổ bóng
       im.receiveShadow = true;
       this.group.add(im);
       return im;

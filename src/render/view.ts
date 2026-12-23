@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
-import { MODEL, textures } from './assets';
-import { buildCity, buildSkyline, THEMES } from './city';
+import { MODEL, SHADOW_ONLY, textures } from './assets';
+import { buildCity, buildSkyline, CHUNK, THEMES } from './city';
 import { Effects } from './effects';
+import type { Props } from './props';
 import { beacon, type Frame, hazardGeometry, RiderModel, vehicleGeometry } from './models';
 import { Walkers } from './walkers';
 
@@ -16,7 +17,7 @@ const SHADOW_R = 45, SHADOW_MAP = 2048;
 const FRAMES: Frame[] = ['So', 'Con', 'Cub'];
 
 /** Cùng một vật ở hai mức chi tiết. */
-type Lod = { near: THREE.InstancedMesh; far: THREE.InstancedMesh };
+type Lod = { near: THREE.InstancedMesh; far: THREE.InstancedMesh; shade: THREE.InstancedMesh };
 /** độ sáng đèn xe */
 const LAMPS = { morning: 0.7, rain: 1.6, night: 2.4 };
 
@@ -34,6 +35,8 @@ export class RaceView {
   private shadows: THREE.InstancedMesh;
   private trails?: THREE.InstancedMesh;
   private effects: Effects;
+  private props: Props;
+  private trims: THREE.Mesh[];
   private stamina: number;
   private beam?: THREE.SpotLight;
   private rain?: THREE.LineSegments;
@@ -53,7 +56,8 @@ export class RaceView {
 
   constructor(private st: RaceState, renderer: THREE.WebGLRenderer, high: boolean) {
     const theme = THEMES[st.def.time];
-    this.near = high ? 32 : 15;
+    this.near = high ? 32 : 8;
+    SHADOW_ONLY.visible = high;
     MODEL.emissiveIntensity = LAMPS[st.def.time];
     const backdrop = st.def.time === 'night' ? sky(theme.top, theme.horizon, theme.ground) : textures[`sky-${st.def.time}`], pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.background = backdrop;
@@ -74,7 +78,11 @@ export class RaceView {
     this.walkers = new Walkers(st, this.near);
     this.effects = new Effects(st, blob());
     this.stamina = st.player.stamina;
-    this.scene.add(sun, sun.target, buildCity(st.def, st.track), this.skyline, this.walkers.group, this.effects.group);
+    const city = buildCity(st.def, st.track);
+    this.props = city.props;
+    this.trims = city.trims;
+    this.props.build(this.near);
+    this.scene.add(sun, sun.target, city.group, this.props.group, this.skyline, this.walkers.group, this.effects.group);
 
     this.shadows = this.instanced(new THREE.PlaneGeometry(1.5, 1.4).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0, map: blob(), transparent: true, opacity: high ? 0.55 : 0.75, depthWrite: false }), st.def.traffic + 12);
@@ -96,25 +104,22 @@ export class RaceView {
       this.beacons.push(...lights);
       this.models.push({ rider, model });
     }
-    for (const { model } of this.models) {
-      model.root.traverse((o) => { o.castShadow = o.receiveShadow = true; });
-      this.scene.add(model.root);
-    }
+    for (const { model } of this.models) this.scene.add(model.root);
   }
 
   private instanced(geo: THREE.BufferGeometry, mat: THREE.Material, max: number) {
     const im = new THREE.InstancedMesh(geo, mat, max);
     im.frustumCulled = false; // vật luôn ở quanh người chơi, khỏi tính lại khung bao mỗi khung hình
     im.count = 0;
-    im.castShadow = im.receiveShadow = mat === MODEL;
+    im.castShadow = mat === SHADOW_ONLY;
+    im.receiveShadow = mat === MODEL;
     this.scene.add(im);
     return im;
   }
 
   private lod(build: (far: boolean) => THREE.BufferGeometry, max: number): Lod {
-    const near = this.instanced(build(false), MODEL, max), far = this.instanced(build(true), MODEL, max);
-    far.castShadow = false;
-    return { near, far };
+    const light = build(true);
+    return { near: this.instanced(build(false), MODEL, max), far: this.instanced(light, MODEL, max), shade: this.instanced(light, SHADOW_ONLY, max) };
   }
 
   /** Thêm một bản sao, tự chọn mức chi tiết theo khoảng cách dọc đường. */
@@ -123,6 +128,7 @@ export class RaceView {
     if (im.count >= im.instanceMatrix.count) return;
     if (color) im.setColorAt(im.count, color);
     im.setMatrixAt(im.count++, m);
+    if (im === lod.near) lod.shade.setMatrixAt(lod.shade.count++, m);
   }
 
   private matrix(s: number, x: number, flip: boolean, y = 0, scale = this.one) {
@@ -140,7 +146,7 @@ export class RaceView {
     model.root.position.set(p.x, p.y + curb, p.z);
     model.root.rotation.set(Math.atan(p.grade), -p.heading, 0, 'YXZ');
     model.roll(s);
-    model.setFar(rel > this.near && r.down <= 0);
+    model.setFar(rel > this.near && r.down <= 0, r.down > 0);
     if (r.down > 0) model.poseFall(1 - r.down / FALL_TIME, r.thrown);
     else {
       model.poseRide(THREE.MathUtils.clamp(-r.vx * 0.055 - p.curve * r.v * r.v * 0.02, -0.6, 0.6), Math.sin(this.st.time * 38) * 0.012 * Math.min(1, r.v / 10));
@@ -154,7 +160,7 @@ export class RaceView {
   update(alpha: number) {
     const { st, camera } = this, { track, player: r } = st;
     const lods = [...Object.values(this.fleet), ...Object.values(this.hazards)];
-    for (const { near, far } of lods) near.count = far.count = 0;
+    for (const { near, far, shade } of lods) near.count = far.count = shade.count = 0;
     this.shadows.count = 0;
     let t = 0;
     // vệt đèn hậu dài theo tốc độ; người chơi không có để khỏi che đường
@@ -173,7 +179,7 @@ export class RaceView {
       if (h.s < r.s - 20 || h.s > r.s + 330) continue;
       this.put(this.hazards[h.type], h.s - r.s, this.matrix(h.s, h.x, false, Math.abs(h.x) > track.halfWidth ? 0.12 : 0));
     }
-    for (const im of lods.flatMap((l) => [l.near, l.far])) {
+    for (const im of lods.flatMap((l) => [l.near, l.far, l.shade])) {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
@@ -186,6 +192,9 @@ export class RaceView {
     this.beacons.forEach((b, i) => { b.visible = Math.floor(st.time * 7) % 2 === i % 2; });
     this.shadows.instanceMatrix.needsUpdate = true;
     this.walkers.update();
+    this.props.update(r.s);
+    // khung cửa, gờ tường: mỗi mảnh dài 100 m, ở xa thì không thấy nên khỏi vẽ
+    this.trims.forEach((m, i) => { m.visible = Math.abs((i + 0.5) * CHUNK - r.s) < CHUNK * 0.5 + this.near * 3.5; });
     this.effects.update();
 
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha);
@@ -225,13 +234,13 @@ export class RaceView {
     position.copy(target.position).addScaledVector(dir, 130);
   }
 
-  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (MODEL, ảnh biển hiệu) được giữ lại. */
+  /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (MODEL, SHADOW_ONLY, ảnh biển hiệu) được giữ lại. */
   dispose() {
     this.scene.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
       if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) {
         o.geometry.dispose();
-        if (o.material !== MODEL) o.material.dispose();
+        if (o.material !== MODEL && o.material !== SHADOW_ONLY) o.material.dispose();
       }
     });
     if (this.scene.background instanceof THREE.CanvasTexture) this.scene.background.dispose();

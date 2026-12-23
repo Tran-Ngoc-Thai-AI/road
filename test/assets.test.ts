@@ -54,20 +54,20 @@ test('xe cộ và vật cản có cỡ khớp với vùng va chạm trong luật
   await load('riders');
   await load('street');
   // chỉ đo phần thấp: gương, dù và mái che ở trên đầu không tính va chạm
-  const size = (g: BufferGeometry) => {
+  const size = (g: BufferGeometry, name: string) => {
     const b = new Box3(), p = g.getAttribute('position'), v = new Vector3();
     for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.15) b.expandByPoint(v.fromBufferAttribute(p, i));
-    expect(b.min.y).toBeGreaterThan(-0.02);
+    expect(b.min.y, `${name} chìm dưới đất`).toBeGreaterThan(-0.02);
     return b.getSize(new Vector3());
   };
   for (const far of [false, true]) {
     for (const [type, d] of Object.entries(VEHICLES)) {
-      const s = size(vehicleGeometry(type as VehicleType, far));
+      const s = size(vehicleGeometry(type as VehicleType, far), `${type} ${far}`);
       expect(Math.abs(s.x / d.wid - 1), `${type} rộng ${s.x}`).toBeLessThan(0.1);
       expect(Math.abs(s.z / d.len - 1), `${type} dài ${s.z}`).toBeLessThan(0.1);
     }
     for (const [type, d] of Object.entries(HAZARDS)) {
-      const s = size(hazardGeometry(type as HazardType, far));
+      const s = size(hazardGeometry(type as HazardType, far), `${type} ${far}`);
       expect(Math.abs(s.x / d.wid - 1), `${type} rộng ${s.x}`).toBeLessThan(0.1);
       expect(Math.abs(s.z / d.len - 1), `${type} dài ${s.z}`).toBeLessThan(0.1);
     }

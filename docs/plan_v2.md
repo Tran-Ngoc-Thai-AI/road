@@ -1,6 +1,6 @@
 # Plan v2: nâng cấp đồ họa "Quái Xế Sài Gòn"
 
-Status: APPROVED (2026-12-24). Xong Phase 0, 1, 2, 3, 4, 6. Còn Phase 5 và phần còn lại của Phase 7.
+Status: APPROVED (2026-12-24). Xong Phase 0 đến 6. Còn phần còn lại của Phase 7.
 
 ## Context
 
@@ -102,7 +102,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` đạt, 64 test cũ không 
 | ✅ 2. Mặt đường, trời và texture | `assets.ts`, màn hình tải, texture nhựa đường, vỉa hè, tường, ảnh trời, vũng nước phản chiếu | File thiếu thì báo lỗi, không treo; mọi file trong `public/assets` có trong `docs/assets.md` | Không thấy texture lặp hay nhấp nháy rõ. Chặn mạng thì hiện nút "Tải lại" |
 | ✅ 3. Xe máy và tay đua | 3 xe người chơi khác dáng nhau, 7 đối thủ, cảnh sát hư cấu, bánh quay | `.glb` đủ node, đúng kích thước, dưới giới hạn tam giác | Lái, nghiêng, đấm, đá, ngã đều đúng khớp, không hở |
 | ✅ 4. Xe cộ, vật cản, người đi bộ | Xe máy thường, xe chở hàng, ba gác, ô tô, buýt, xe bánh mì, quán cà phê, sạp chợ, rào chắn, người đi bộ, gánh hàng rong | Kích thước lệch không quá 10% so với `VEHICLES` và `HAZARDS` | Không còn khối hộp nào trong phần xe và người |
-| ⏸ 5. Phố Sài Gòn | Cửa sổ lõm, ban công, cửa cuốn, máy lạnh, bồn nước, chậu cây, cây xanh, cột điện, đèn đường, cầu | Cùng seed ra cùng thành phố | 3 chặng khác nhau rõ, vẫn giữ biển hiệu và dây điện |
+| ✅ 5. Phố Sài Gòn | Cửa sổ lõm, ban công, cửa cuốn, máy lạnh, bồn nước, chậu cây, cây xanh, cột điện, đèn đường, cầu | Cùng seed ra cùng thành phố | 3 chặng khác nhau rõ, vẫn giữ biển hiệu và dây điện |
 | ✅ 6. Hiệu ứng khi chơi | Bụi và tia lửa khi ngã, khói xả, nước bắn khi mưa, vệt sáng đèn hậu, rung camera khi trúng đòn | Số hạt không vượt giới hạn | Hiệu ứng không che đường hay đối thủ |
 | ⏸ 7. Tối ưu và nghiệm thu | Giảm tam giác ở xa, nén texture, xóa code dựng hình cũ không còn dùng, README, bộ ảnh "sau" | Tổng `dist/` không quá 8 MB | Đạt các mục tiêu bên dưới |
 
@@ -156,3 +156,4 @@ Chọn cách an toàn nhất, ghi vào "Nhật ký" rồi làm tiếp. Bị kẹ
 - Phase 7: mới kiểm tra bộ nhớ khi đổi chặng, chạy thật và cập nhật README. Phần tối ưu và nghiệm thu chờ model mới.
 - Phase 3: đã có Blender 5.3.1. Phiên này không có công cụ MCP `blender` (dù cổng 9876 đang mở), nên dựng bằng `blender --background --python` như phương án dự phòng. Thay vật liệu tên `Tint` bằng ô đánh dấu trong uv.y, để mỗi phần thân chỉ tốn một lệnh vẽ. Mỗi chặng gộp lưới riêng nên không cần loại trừ tài sản chung khi dọn bộ nhớ. Thêm `tools/studio.html` để xem gần model và `assetsInclude` trong `vite.config.ts` để test đọc được `.glb`.
 - Phase 4: mỗi model có thêm bản `_far` (12% số tam giác, không đổ bóng) dùng từ 32 m ở mức Cao và 15 m ở mức Thấp. Việc này vốn thuộc Phase 7, làm sớm vì số tam giác vượt mục tiêu. Phần đổi màu do shader chọn theo uv.y nên mỗi loại xe chỉ cần một lưới thay vì hai. Đèn xe ban đêm giờ là đèn của model, bỏ tấm sáng cũ. Blender MCP: server chạy và nối được vào Blender của người dùng, nhưng chưa được duyệt cho dự án nên phiên này không có công cụ.
+- Phase 5: số tam giác lúc đầu là 1,34 triệu (Cao), giảm còn tối đa 660 nghìn bằng cách cho model nhẹ đổ bóng, dựng riêng bản nhìn từ xa và bỏ đồ sau lưng camera ở mức Thấp.

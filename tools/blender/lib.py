@@ -5,7 +5,7 @@ Danh sách FINISH và TINT phải khớp với src/render/assets.ts.
 """
 import math, os
 import bpy, bmesh
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/assets/models')
@@ -54,15 +54,17 @@ class Part:
         b.transform(m)
         return self._add(b, color, finish, tint)
 
-    def ball(self, r, at, color, finish='plastic', tint='fixed', scale=(1, 1, 1), seg=14, keep=None):
-        """keep(x, y, z) lọc các mặt giữ lại, tính theo hướng từ tâm trong hệ game."""
+    def ball(self, r, at, color, finish='plastic', tint='fixed', scale=(1, 1, 1), seg=14, keep=None, lump=0):
+        """lump làm bề mặt sần (tán lá). keep(x, y, z) lọc các mặt giữ lại, tính theo hướng từ tâm trong hệ game."""
         b = bmesh.new()
         bmesh.ops.create_uvsphere(b, u_segments=seg, v_segments=max(6, seg * 2 // 3), radius=1)
         if keep:
             drop = [f for f in b.faces if not keep(*(lambda c: (c.x, c.z, -c.y))(f.calc_center_median().normalized()))]
             bmesh.ops.delete(b, geom=drop, context='FACES')
+        if lump:
+            for v in b.verts: v.co *= 1 + lump * noise.noise(v.co * 2.6 + Vector(at) * 3.1)
         for v in b.verts: v.co = Vector((v.co.x * r * scale[0], v.co.y * r * scale[2], v.co.z * r * scale[1])) + V(at)
-        return self._add(b, color, finish, tint)
+        return self._add(b, color, finish, tint, 60 if lump else 40)
 
     def loft(self, pts, color, finish='plastic', tint='fixed', n=12, e=2.0, sub=0, cap=True, closed=False, sharp=50):
         """Vỏ trơn qua các mặt cắt (x, y, z, nửa rộng, nửa cao). e lớn thì mặt cắt vuông hơn; sub thêm mặt cắt nội suy."""
@@ -152,6 +154,11 @@ def shade(groups, rays=20, reach=0.28, strength=0.75):
                 k = 1 - strength * min(1, hit / rays * 1.5); c = v[p.col]
                 v[p.col] = (c[0] * k, c[1] * k, c[2] * k, 1)
 
+def to_mesh(p, name, mat):
+    me = bpy.data.meshes.new(name); p.bm.to_mesh(me); me.materials.append(mat)
+    me.color_attributes.render_color_index = me.color_attributes.active_color_index = 0  # thiếu dòng này thì COLOR_0 toàn trắng
+    return me
+
 def export(file, parts, far=0.12):
     """parts: [(Part, vị trí node)]. Mỗi Part thành một node cùng tên, kèm bản <tên>_far giảm tam giác để dùng ở xa."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -159,13 +166,16 @@ def export(file, parts, far=0.12):
     for p, at in parts:
         bmesh.ops.triangulate(p.bm, faces=p.bm.faces[:])
         p.bm.transform(Matrix.Translation(-p.pivot))
-        me = bpy.data.meshes.new(p.name); p.bm.to_mesh(me); me.materials.append(mat)
-        me.color_attributes.render_color_index = me.color_attributes.active_color_index = 0  # thiếu dòng này thì COLOR_0 toàn trắng
+        me = to_mesh(p, p.name, mat)
         ob = bpy.data.objects.new(p.name, me); ob.location = V(at) + p.pivot
         bpy.context.scene.collection.objects.link(ob); tris[p.name] = len(me.polygons)
         if far:
-            low = bpy.data.objects.new(p.name + '_far', me.copy()); low.location = ob.location
+            own = getattr(p, 'low', None)  # bản xa dựng riêng, dành cho vật có chi tiết mảnh mà Blender rút gọn sẽ mất
+            if own:
+                bmesh.ops.triangulate(own.bm, faces=own.bm.faces[:]); own.bm.transform(Matrix.Translation(-p.pivot))
+            low = bpy.data.objects.new(p.name + '_far', to_mesh(own, p.name + '_far', mat) if own else me.copy()); low.location = ob.location
             bpy.context.scene.collection.objects.link(low)
+            if own: continue
             m = low.modifiers.new('d', 'DECIMATE'); m.ratio = far
             low.data = bpy.data.meshes.new_from_object(low.evaluated_get(bpy.context.evaluated_depsgraph_get())); low.modifiers.clear()
             low.data.color_attributes.render_color_index = 0

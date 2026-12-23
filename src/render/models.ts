@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AttackType, HazardType, VehicleType } from '../data';
-import { MODEL, models } from './assets';
+import { MODEL, models, SHADOW_ONLY } from './assets';
 
 // Ráp model Blender thành xe và người. Mũi xe hướng về -Z, gốc ở mặt đất.
 
 /** Tên node, hoặc tên kèm chỗ dời so với vị trí gốc của node. Chỉ có tên thì giữ gốc ở khớp. */
-type Piece = string | [name: string, x: number, y: number, z: number];
+export type Piece = string | [name: string, x: number, y: number, z: number];
 /** Theo thứ tự TINT trong tools/blender/lib.py: phần cố định, dàn áo xe, áo, mũ. */
 const SLOTS = ['fixed', 'body', 'shirt', 'helmet'] as const;
 type Tints = Partial<Record<(typeof SLOTS)[number], number>>;
@@ -30,7 +30,7 @@ export function dress(pieces: Piece[], tints: Tints, far = false) {
 export type Frame = 'Cub' | 'So' | 'Con';
 type Head = 'Helmet' | 'NonLa';
 const WHEEL_R = 0.31, WHEEL_Z = [-0.68, 0.62];
-const bike = (frame: Frame): Piece[] => [[`${frame}_Frame`, 0, 0, 0], ...WHEEL_Z.map((z): Piece => [`${frame}_Wheel`, 0, WHEEL_R, z])];
+export const bike = (frame: Frame): Piece[] => [[`${frame}_Frame`, 0, 0, 0], ...WHEEL_Z.map((z): Piece => [`${frame}_Wheel`, 0, WHEEL_R, z])];
 const seated = (head: Head, pack = false, y = 0, z = 0): Piece[] =>
   ['Torso', head, ...(pack ? ['Pack'] : []), 'ArmL', 'ArmR', 'LegL', 'LegR'].map((n) => [n, 0, y, z]);
 
@@ -62,6 +62,8 @@ export class RiderModel {
   private wheels: THREE.Mesh[];
   /** cả người lẫn xe trong một lưới ít tam giác, chỉ hiện khi ở xa */
   private far: THREE.Mesh;
+  /** đổ bóng thay cho người lái khi đang ngồi trên xe */
+  private shade: THREE.Mesh;
 
   constructor(frame: Frame, tints: Tints, head: Head = 'Helmet', pack = false, private cop = false) {
     const mesh = (to: THREE.Group, names: string[]) => {
@@ -80,13 +82,18 @@ export class RiderModel {
     this.arms = ['ArmL', 'ArmR'].map((n) => mesh(this.body, [n]));
     this.legs = ['LegL', 'LegR'].map((n) => mesh(this.body, [n]));
     this.far = new THREE.Mesh(dress([...bike(frame), ...seated(head, pack)], tints, true), MODEL);
-    this.root.add(this.bike, this.body, this.far);
+    this.shade = new THREE.Mesh(this.far.geometry, SHADOW_ONLY);
+    this.root.add(this.bike, this.body, this.far, this.shade);
+    this.root.traverse((o) => { o.receiveShadow = o !== this.shade; });
   }
 
-  setFar(on: boolean) {
+  /** Chọn lưới để vẽ. Lúc ngã thì từng phần tự đổ bóng, vì người và xe văng ra hai nơi. */
+  setFar(on: boolean, down: boolean) {
     if (this.cop) on = false; // cần giữ đèn chớp
     this.far.visible = on;
     this.bike.visible = this.body.visible = !on;
+    this.shade.visible = this.shade.castShadow = !on && !down;
+    for (const m of [...this.bike.children, ...this.body.children]) m.castShadow = down;
   }
 
   /** s là quãng đường đã đi (m). */

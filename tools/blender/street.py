@@ -210,8 +210,20 @@ def cafe():
     umbrella(p, 2.3, 1.25, 0x2f8a5a, at=(0, 0))
     return p
 
+def stall_low():
+    p = Part('stall_low')
+    p.box((1.6, 0.06, 2.3), (0, 0.6, 0), WOOD, 'cloth', r=0)
+    for x in (-0.7, 0.7):
+        for z in (-1.0, 1.0): h = 2.35 if x < 0 else 2.6; p.box((0.06, h, 0.06), (x, h / 2, z), STEEL, r=0)
+    p.box((1.5, 0.36, 2.1), (0, 0.22, 0), WOOD2, 'cloth', r=0)
+    for i, c in enumerate((0xd8412f, 0xe8902e, 0x6fae3a, 0xf0c53a, 0x4f8d3a, 0x8a3a7a, 0xb8d060, 0xe0563a, 0xf2d25a)):
+        x, z = (i % 3 - 1) * 0.52, (i // 3 - 1) * 0.74
+        p.box((0.48, 0.16, 0.66), (x, 0.71, z), 0xb98a55, 'cloth', r=0); p.ball(0.25, (x, 0.78, z), c, 'plastic', scale=(0.9, 0.5, 1.2), seg=6)
+    for i in range(8): p.box((1.95, 0.025, 0.325), (0, 2.5, -1.14 + i * 0.325), BLUE if i % 2 else CREAM, 'cloth', rot=(0, 0, 0.17), r=0)
+    return p
+
 def stall():
-    p = Part('stall')
+    p = Part('stall'); p.low = stall_low()  # chợ có hàng chục sạp trong tầm nhìn
     p.box((1.6, 0.06, 2.3), (0, 0.6, 0), WOOD, 'cloth', r=0.01, seg=1)
     for x in (-0.7, 0.7):
         for z in (-1.0, 1.0):
