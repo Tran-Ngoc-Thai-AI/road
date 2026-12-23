@@ -1,4 +1,7 @@
 import { defineConfig } from 'vite';
 
-// base tương đối để dist/ chạy được ở bất kỳ thư mục con nào
-export default defineConfig({ base: './' });
+export default defineConfig({
+  base: './', // để dist/ chạy được ở bất kỳ thư mục con nào
+  server: { hmr: false }, // tải lại giữa chặng đua sẽ làm mất ván chơi
+  build: { chunkSizeWarningLimit: 900 }, // Three.js chiếm gần hết, khoảng 130 KB sau nén
+});

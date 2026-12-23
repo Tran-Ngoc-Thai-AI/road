@@ -1,1 +1,2 @@
 * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #111; } canvas { display: block; width: 100vw; height: 100vh; }
+#ui { position: fixed; top: 8px; left: 12px; font: bold 24px system-ui; color: #fff; text-shadow: 0 2px 4px #000; }
