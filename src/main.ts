@@ -24,7 +24,7 @@ renderer.setAnimationLoop((now) => {
   while (acc >= DT) { stepRace(st, readInput()); acc -= DT; }
   view.update(acc / DT);
   renderer.render(view.scene, view.camera);
-  ui.textContent = `${Math.round(st.player.v * 3.6)} km/h, ${Math.round(st.player.s)} m ${st.result ? 'VỀ ĐÍCH' : ''}`;
+  ui.textContent = `${Math.round(st.player.v * 3.6)} km/h, ${Math.round(st.player.s)} m xe ${Math.round(st.player.health)} ${st.result?.kind ?? ""}`;
 });
 
 if (import.meta.env.DEV) Object.assign(window, { __game: { st, renderer } });

@@ -40,7 +40,7 @@ Chơi mạng, bảng xếp hạng, tài khoản, cướp vũ khí, nhiều cấp
 | Chặng | Độ dài | Đặc điểm |
 |---|---|---|
 | ✅ 1. Sáng Chợ Lớn | 3 km | Đường rộng, ít cua, 1 cảnh sát ở nửa sau |
-| 2. Chiều mưa Bình Thạnh | 4 km | Đường trơn, có cầu, 1 cảnh sát |
+| ✅ 2. Chiều mưa Bình Thạnh | 4 km | Đường trơn, có cầu, 1 cảnh sát |
 | 3. Đêm Sài Gòn | 5 km | Xe đông, cua gắt, 2 cảnh sát |
 
 **Điều khiển**
@@ -90,7 +90,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` (gồm kiểm tra kiểu) �
 |---|---|---|---|
 | ✅ 0. Khung dự án | `git init`, `.gitignore`, Vite + TypeScript + Three.js + Vitest, khóa phiên bản | Một test mẫu | Trang mở được, hiện một khối 3D, không có lỗi console |
 | ✅ 1. Đường và lái xe | Tuyến đường, ga, phanh, lái, lực văng khi cua, camera, đồng hồ tốc độ | Tăng tốc và phanh đúng giới hạn, đường liền mạch, cùng seed ra cùng kết quả | Lái hết một tuyến khối đơn giản bằng bàn phím |
-| 2. Xe cộ và ngã xe | Xe máy, ô tô, buýt, ba gác hai chiều, ổ gà, va chạm, ngã và chạy lại xe, độ bền | Va chạm ở tốc độ cao không xuyên qua, ngã rồi hồi phục, xe hỏng thì thua | Đâm xe thì ngã rồi chạy tiếp được |
+| ✅ 2. Xe cộ và ngã xe | Xe máy, ô tô, buýt, ba gác hai chiều, ổ gà, va chạm, ngã và chạy lại xe, độ bền | Va chạm ở tốc độ cao không xuyên qua, ngã rồi hồi phục, xe hỏng thì thua | Đâm xe thì ngã rồi chạy tiếp được |
 | 3. Đối thủ và đánh nhau | 7 đối thủ, đấm, đá, thứ hạng, về đích | Tầm đánh, thời gian chờ, xếp hạng, đá vào xe đang chạy thì ngã | Hoàn thành một chặng có thứ hạng đúng |
 | 4. Sài Gòn | Nhà ống, biển hiệu, dây điện, xe bánh mì, quán vỉa hè, người đi bộ, chợ, cầu, 3 thời điểm trong ngày, mưa | Cả 3 tuyến hợp lệ, không có vật cản chặn kín đường | Ảnh 3 chặng khác nhau rõ, chữ có dấu đúng |
 | 5. Cảnh sát | Xuất hiện, đuổi, bắt, đèn chớp | Bắt đúng điều kiện, thoát được khi chạy nhanh | Bị bắt và trốn thoát đều xảy ra khi chơi thử |

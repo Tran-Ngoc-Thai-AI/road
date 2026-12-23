@@ -3,7 +3,13 @@ import { BIKES, RACES } from '../src/data';
 import { createRace, NO_INPUT, stepRace } from '../src/sim/race';
 import { Track } from '../src/sim/track';
 
-const run = (n: number, input: Partial<typeof NO_INPUT>, st = createRace(RACES[0], BIKES[0], 1)) => {
+// đường trống: ở đây chỉ kiểm tra cách xe chạy
+const empty = (i = 0) => {
+  const st = createRace(RACES[i], BIKES[0], 1);
+  st.vehicles = []; st.hazards = [];
+  return st;
+};
+const run = (n: number, input: Partial<typeof NO_INPUT>, st = empty()) => {
   for (let i = 0; i < n; i++) stepRace(st, { ...NO_INPUT, ...input });
   return st;
 };
@@ -30,7 +36,7 @@ test('giữ lái phải thì sang phải và bị chặn ở mép vỉa hè', ()
 });
 
 test('vào cua phải mà không lái thì văng sang trái', () => {
-  const st = createRace(RACES[2], BIKES[0], 1);
+  const st = empty(2);
   st.player.s = st.player.ps = 60 + 420; st.player.v = 30; st.player.x = 0;
   run(60, { gas: true }, st);
   expect(st.player.x).toBeLessThan(-1);

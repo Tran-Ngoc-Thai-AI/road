@@ -21,7 +21,10 @@ export const BIKES: BikeDef[] = [
 
 export type RaceDef = {
   id: string; name: string; time: 'morning' | 'rain' | 'night';
-  halfWidth: number; grip: number; segments: Segment[];
+  halfWidth: number; grip: number;
+  /** số xe cộ quanh người chơi */
+  traffic: number;
+  segments: Segment[];
 };
 
 /** R mét thành độ cong; dương là cua phải. */
@@ -29,7 +32,7 @@ const R = (r: number) => 1 / r;
 
 export const RACES: RaceDef[] = [
   {
-    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1,
+    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22,
     segments: [
       { len: 400, curve: 0, zone: 'houses' }, { len: 250, curve: R(420), zone: 'houses' },
       { len: 350, curve: 0, zone: 'market' }, { len: 300, curve: -R(320), zone: 'houses' },
@@ -39,7 +42,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78,
+    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24,
     segments: [
       { len: 350, curve: 0, zone: 'houses' }, { len: 260, curve: -R(260), zone: 'houses' },
       { len: 240, curve: R(240), zone: 'market' }, { len: 250, curve: 0, zone: 'park' },
@@ -51,7 +54,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1,
+    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32,
     segments: [
       { len: 350, curve: 0, zone: 'tower' }, { len: 220, curve: R(170), zone: 'tower' },
       { len: 260, curve: 0, zone: 'houses' }, { len: 220, curve: -R(150), zone: 'houses' },
@@ -66,3 +69,24 @@ export const RACES: RaceDef[] = [
     ],
   },
 ];
+
+export type VehicleType = 'moto' | 'load' | 'bagac' | 'car' | 'bus';
+/** dài, rộng (m), khoảng tốc độ (m/s), tỉ lệ xuất hiện */
+export const VEHICLES: Record<VehicleType, { len: number; wid: number; v: [number, number]; share: number }> = {
+  moto: { len: 2, wid: 0.7, v: [8, 14], share: 0.45 },
+  load: { len: 2.2, wid: 1.3, v: [6, 10], share: 0.17 },
+  bagac: { len: 3.2, wid: 1.4, v: [5, 8], share: 0.1 },
+  car: { len: 4.4, wid: 1.9, v: [9, 15], share: 0.2 },
+  bus: { len: 9.5, wid: 2.5, v: [8, 12], share: 0.08 },
+};
+
+export type HazardType = 'pothole' | 'barrier' | 'banhmi' | 'cafe' | 'stall';
+export const HAZARDS: Record<HazardType, { len: number; wid: number }> = {
+  pothole: { len: 1.4, wid: 1.4 },
+  barrier: { len: 3, wid: 2.4 },
+  banhmi: { len: 2, wid: 1.2 },
+  cafe: { len: 2.6, wid: 1.8 },
+  stall: { len: 2.6, wid: 1.8 },
+};
+
+export const FALL_TIME = 3;

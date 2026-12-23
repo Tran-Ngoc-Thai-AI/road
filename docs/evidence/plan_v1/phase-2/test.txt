@@ -1,0 +1,14 @@
+
+> quai-xe-sai-gon@1.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/uit/code/road
+
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  23:28:41
+   Duration  1.59s (tests 87%, transform 7%, import 4%, worker 1%)
+
+exit 0
