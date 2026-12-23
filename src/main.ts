@@ -131,7 +131,16 @@ function step() {
   showScreen('result', resultHtml(o, raceIndex, st.result, stored), actions);
 }
 
-const dev = { st: undefined as RaceState | undefined, renderer, bot: false };
+/** Dựng một thời điểm cố định của chặng rồi đứng hình, để chụp ảnh so sánh. */
+function shot(index: number, seconds: number, seed = 11) {
+  hideScreen();
+  load(index, seed);
+  for (let i = 0; i < seconds / DT && !st.result; i++) stepRace(st, { ...autopilot(st, st.player, 2, 99), punch: true });
+  mode = 'paused';
+  return { s: Math.round(st.player.s), down: st.player.down, result: st.result };
+}
+
+const dev = { st: undefined as RaceState | undefined, renderer, bot: false, shot };
 if (import.meta.env.DEV) Object.assign(window, { __game: dev });
 
 mode = 'over';

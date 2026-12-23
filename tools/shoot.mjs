@@ -1,0 +1,88 @@
+// Chụp 6 vị trí cố định và đo hiệu năng bằng một Chrome riêng. Cần `npm run dev -- --port 5199` đang chạy.
+// Dùng: node tools/shoot.mjs <thư mục ra> [high|low] [--phone] [--only=0,3] [--noperf]
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith('--')), [out, quality = 'high'] = args.filter((a) => !a.startsWith('--'));
+const phone = flags.includes('--phone'), only = flags.find((f) => f.startsWith('--only='))?.slice(7).split(',').map(Number);
+const SHOTS = [[0, 14, 'sang-1'], [0, 45, 'sang-2'], [1, 20, 'mua-1'], [1, 44, 'mua-2'], [2, 12, 'dem-1'], [2, 40, 'dem-2']];
+
+const profile = mkdtempSync(join(tmpdir(), 'road-shoot-')), port = 9300 + Math.floor(Math.random() * 600);
+const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
+let closing = false;
+const finish = (code, why) => {
+  if (closing) return;
+  closing = true;
+  if (why) console.error(why);
+  spawnSync('taskkill', ['/pid', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); // Windows nhả khóa file chậm
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { console.error(`chưa xóa được ${profile}: ${e.message}`); }
+  process.exit(code);
+};
+setTimeout(() => finish(1, 'quá 75 giây, dừng'), 75_000);
+chrome.on('exit', (code) => finish(1, `Chrome thoát sớm, mã ${code}`));
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+try {
+  let tab;
+  for (let i = 0; i < 50 && !tab; i++) {
+    await sleep(200);
+    tab = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => undefined);
+  }
+  if (!tab) throw new Error('không nối được Chrome');
+  const ws = new WebSocket(tab.webSocketDebuggerUrl), waiting = new Map(), log = [], remote = new Set();
+  let id = 0;
+  await new Promise((r) => { ws.onopen = r; });
+  ws.onclose = () => finish(1, 'mất kết nối với Chrome');
+  ws.onmessage = ({ data }) => {
+    const m = JSON.parse(data), p = m.params;
+    if (m.id) { waiting.get(m.id)(m); waiting.delete(m.id); }
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(p.type)) log.push(`${p.type}: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
+    if (m.method === 'Runtime.exceptionThrown') log.push(`exception: ${p.exceptionDetails.exception?.description}`);
+    if (m.method === 'Network.requestWillBeSent' && !/^(http:\/\/localhost|data:|blob:)/.test(p.request.url)) remote.add(p.request.url);
+    if (m.method === 'Network.responseReceived' && p.response.status >= 400) log.push(`http ${p.response.status}: ${p.response.url}`);
+  };
+  const send = (method, params = {}) => new Promise((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const run = async (expression) => {
+    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  };
+  await send('Runtime.enable'); await send('Network.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', phone ? { width: 844, height: 390, deviceScaleFactor: 3, mobile: true } : { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  if (phone) { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setCPUThrottlingRate', { rate: 4 }); }
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('quai-xe-sai-gon', JSON.stringify({ unlocked: 3, muted: true, quality: '${quality}' }))` });
+  await send('Page.navigate', { url: 'http://localhost:5199/' });
+  for (let i = 0; !(await run('!!window.__game?.st')); i++) { if (i > 100) throw new Error(`game không tải xong: ${log.join('; ')}`); await sleep(200); }
+  mkdirSync(out, { recursive: true });
+  const perf = {};
+  for (const [i, [race, seconds, name]] of SHOTS.entries()) {
+    if (only && !only.includes(i)) continue;
+    const at = await run(`__game.shot(${race}, ${seconds})`);
+    await sleep(800);
+    const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+    writeFileSync(join(out, `${name}${phone ? '-phone' : quality === 'low' ? '-low' : ''}.jpg`), Buffer.from(result.data, 'base64'));
+    if (flags.includes('--noperf')) continue;
+    // tắt autoReset để cộng cả lượt vẽ bóng đổ và hậu kỳ
+    perf[name] = { ...at, ...(await run(`new Promise((done) => {
+      const info = __game.renderer.info, gaps = []; let n = 0, t0 = 0, last = 0, calls = 0, tris = 0;
+      info.autoReset = false; info.reset();
+      const tick = (t) => {
+        if (n++) { gaps.push(t - last); calls = Math.max(calls, info.render.calls); tris = Math.max(tris, info.render.triangles); } else t0 = t;
+        last = t; info.reset();
+        if (t - t0 < 2000) return requestAnimationFrame(tick);
+        info.autoReset = true; gaps.sort((a, b) => a - b);
+        done({ fps: Math.round((n - 1) / (t - t0) * 1000), p95ms: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1), calls, tris, pixelRatio: __game.renderer.getPixelRatio() });
+      };
+      requestAnimationFrame(tick);
+    })`)) };
+  }
+  const gpu = await run(`(() => { const g = __game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })()`);
+  const report = JSON.stringify({ quality, phone, gpu, perf, console: log, remote: [...remote] }, null, 1);
+  if (!flags.includes('--noperf')) writeFileSync(join(out, `perf-${quality}${phone ? '-phone' : ''}.json`), report);
+  console.log(report);
+  finish(0);
+} catch (e) { finish(1, e); }
