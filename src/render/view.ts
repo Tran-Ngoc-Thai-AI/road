@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
 import { buildCity, buildSkyline, THEMES } from './city';
-import { hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
+import { beacon, copGear, hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
 import { Walkers } from './walkers';
 
 const lerp = THREE.MathUtils.lerp;
@@ -23,6 +23,7 @@ export class RaceView {
   private lamps?: THREE.InstancedMesh;
   private beam?: THREE.SpotLight;
   private rain?: THREE.LineSegments;
+  private beacons: THREE.Mesh[] = [];
   private camX = 0;
   private shake = 0;
   private m = new THREE.Matrix4();
@@ -64,6 +65,13 @@ export class RaceView {
     }
     this.models.push({ rider: st.player, model: new RiderModel(st.player.bike.color, 0xf0ead8, 0xd8322a) });
     st.rivals.forEach((rider, i) => this.models.push({ rider, model: new RiderModel(RIVALS[i].helmet, RIVALS[i].shirt, RIVALS[i].helmet, i === 1) }));
+    for (const { rider } of st.cops) {
+      const model = new RiderModel(0xf4f4f4, 0x27407a, 0xf4f4f4, false, copGear());
+      const lights = [beacon(-0.13, 0xff2030), beacon(0.13, 0x2060ff)];
+      model.bike.add(...lights);
+      this.beacons.push(...lights);
+      this.models.push({ rider, model });
+    }
     for (const { model } of this.models) this.scene.add(model.root);
   }
 
@@ -135,6 +143,7 @@ export class RaceView {
       this.poseRider(model, rider, alpha);
       if (model.root.visible) shadow(lerp(rider.ps, rider.s, alpha), lerp(rider.px, rider.x, alpha), 0.7, 1.9);
     }
+    this.beacons.forEach((b, i) => { b.visible = Math.floor(st.time * 7) % 2 === i % 2; });
     this.shadows.instanceMatrix.needsUpdate = true;
     this.walkers.update();
 

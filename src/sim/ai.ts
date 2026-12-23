@@ -1,4 +1,4 @@
-import { ATTACKS, DT, HAZARDS, type HazardType, START_S, SIDEWALK, VEHICLES, type VehicleType } from '../data';
+import { ATTACKS, COP, DT, HAZARDS, type HazardType, START_S, SIDEWALK, VEHICLES, type VehicleType } from '../data';
 import { type Input, type RaceState, type Rider, targetOf } from './race';
 import type { Track } from './track';
 
@@ -135,5 +135,18 @@ export function rivalInput(st: RaceState, r: Rider): Input {
   const want = fighting ? player.x + (Math.sign(r.x - player.x) || 1) * 1.4 : 1.2 + r.aggression * 4;
   const cmd = autopilot(st, r, want, r.bike.vmax * pace);
   if (targetOf(st, r, ATTACKS.punch.reach) === player && rng() < r.aggression * 1.3 * DT) cmd[rng() < 0.65 ? 'punch' : 'kick'] = true;
+  return cmd;
+}
+
+export function copInput(st: RaceState, r: Rider): Input {
+  const { player, rng } = st, gap = player.s - r.s;
+  const chasing = st.cops.some((c) => c.rider === r && c.phase === 'chase');
+  if (!chasing) return autopilot(st, r, st.track.halfWidth - 1.5, 8);
+  const helpless = player.down > 0 || player.v < COP.slow;
+  // đủ gần thì chạy kèm, người chơi nằm đất thì dừng lại bên cạnh
+  const stopping = (r.v * r.v) / 30 + 3;
+  const cmd = autopilot(st, r, player.x + (Math.sign(r.x - player.x) || 1) * 1.4, gap > 3 ? r.bike.vmax : Math.max(0, player.v + gap));
+  if (helpless && gap < stopping) { cmd.gas = false; cmd.brake = true; }
+  if (targetOf(st, r, ATTACKS.punch.reach) === player && rng() < 0.9 * DT) cmd.punch = true;
   return cmd;
 }

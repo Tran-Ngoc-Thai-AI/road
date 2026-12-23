@@ -24,6 +24,8 @@ resize();
 function step() {
   stepRace(st, dev.bot ? { ...autopilot(st, st.player, 2, 99), punch: true } : readInput());
   for (const e of st.events) if (e.type === 'go') hud.toast('CHẠY!');
+  for (const e of st.events) { if (e.type === 'siren') hud.toast('CẢNH SÁT!'); if (e.type === 'escaped') hud.toast('CẮT ĐUÔI!'); }
+  if (st.result?.kind === 'busted') hud.toast('BỊ BẮT!');
   if (st.result?.kind === 'finish') hud.toast(`HẠNG ${st.result.place}`);
 }
 

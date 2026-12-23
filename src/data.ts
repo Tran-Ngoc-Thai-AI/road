@@ -26,6 +26,8 @@ export type RaceDef = {
   traffic: number;
   /** tốc độ tối đa trung bình của đối thủ */
   rivalV: number;
+  /** cảnh sát xuất hiện khi người chơi đi được các phần này của chặng */
+  cops: number[]; copV: number;
   segments: Segment[];
 };
 
@@ -34,7 +36,7 @@ const R = (r: number) => 1 / r;
 
 export const RACES: RaceDef[] = [
   {
-    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 100 * KMH,
+    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 100 * KMH, cops: [0.55], copV: 106 * KMH,
     segments: [
       { len: 400, curve: 0, zone: 'houses' }, { len: 250, curve: R(420), zone: 'houses' },
       { len: 350, curve: 0, zone: 'market' }, { len: 300, curve: -R(320), zone: 'houses' },
@@ -44,7 +46,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 114 * KMH,
+    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 114 * KMH, cops: [0.35], copV: 118 * KMH,
     segments: [
       { len: 350, curve: 0, zone: 'houses' }, { len: 260, curve: -R(260), zone: 'houses' },
       { len: 240, curve: R(240), zone: 'market' }, { len: 250, curve: 0, zone: 'park' },
@@ -56,7 +58,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 130 * KMH,
+    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 130 * KMH, cops: [0.25, 0.65], copV: 134 * KMH,
     segments: [
       { len: 350, curve: 0, zone: 'tower' }, { len: 220, curve: R(170), zone: 'tower' },
       { len: 260, curve: 0, zone: 'houses' }, { len: 220, curve: -R(150), zone: 'houses' },
@@ -92,6 +94,8 @@ export const HAZARDS: Record<HazardType, { len: number; wid: number }> = {
 };
 
 export const FALL_TIME = 3;
+
+export const COP = { spawnBehind: 45, range: 6, slow: 20 * KMH, bustTime: 1.5, loseDistance: 170, patience: 40 };
 
 export const RIVALS = [
   { name: 'Tèo Lùn', shirt: 0xf2c230, helmet: 0x2f6fd0, aggression: 0.5 },

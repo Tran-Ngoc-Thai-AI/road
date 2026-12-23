@@ -22,6 +22,7 @@ export class Hud {
       </div>
       <div class="foe" data-k="foeBox"><span data-k="foe"></span><span class="bar"><i class="stamina" data-k="foeBar"></i></span></div>
       <div class="speed"><b data-k="speed"></b><span>km/h</span></div>
+      <div class="cop" data-k="copBox"><span data-k="cop"></span></div>
       <div class="big" data-k="big" role="status"></div>`;
     root.append(this.el);
   }
@@ -52,6 +53,10 @@ export class Hud {
     const foe = p.down > 0 ? null : targetOf(st, p, 4);
     this.set('foeBox', foe ? '1' : '0', 'opacity');
     if (foe) { this.set('foe', foe.name); this.set('foeBar', pct(foe.stamina / MAX_STAMINA), 'width'); }
+
+    const cop = st.cops.filter((c) => c.phase === 'chase').map((c) => p.s - c.rider.s).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    this.set('copBox', cop === undefined ? '0' : '1', 'opacity');
+    if (cop !== undefined) this.set('cop', st.bust > 0 ? 'SẮP BỊ BẮT!' : `Cảnh sát ${cop >= 0 ? 'sau' : 'trước'} ${Math.round(Math.abs(cop))} m`);
 
     if (st.time < 0) this.toast(String(Math.ceil(-st.time)), 0.2);
     else if (performance.now() > this.toastUntil) this.set('big', '');

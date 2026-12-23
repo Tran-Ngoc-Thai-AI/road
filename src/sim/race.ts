@@ -1,7 +1,7 @@
 import {
-  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES,
+  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, COP, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES,
 } from '../data';
-import { type Hazard, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
+import { type Hazard, copInput, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
 import { makeRng } from './rng';
 import { Track } from './track';
 
@@ -32,16 +32,21 @@ export type Rider = {
   finishedAt: number | null;
 };
 
-export type RaceEvent = { type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'go'; rider: Rider };
+export type RaceEvent = { type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'go' | 'siren' | 'escaped' | 'busted'; rider: Rider };
+
+export type Cop = { rider: Rider; at: number; phase: 'wait' | 'chase' | 'gone'; time: number };
 
 export type RaceState = {
   def: RaceDef; track: Track; rng: () => number;
   /** âm là đang đếm ngược */
   time: number;
-  player: Rider; rivals: Rider[]; vehicles: Vehicle[]; hazards: Hazard[];
+  player: Rider; rivals: Rider[]; cops: Cop[];
+  /** cảnh sát đã áp sát được bao lâu */
+  bust: number;
+  vehicles: Vehicle[]; hazards: Hazard[];
   /** sự kiện của bước vừa chạy, cho âm thanh và giao diện */
   events: RaceEvent[];
-  result: null | { kind: 'finish'; place: number } | { kind: 'wrecked' };
+  result: null | { kind: 'finish'; place: number } | { kind: 'wrecked' | 'busted' };
 };
 
 function makeRider(name: string, bike: BikeDef, s: number, x: number, aggression = 0): Rider {
@@ -58,6 +63,11 @@ export function createRace(def: RaceDef, bike: BikeDef, seed: number): RaceState
     rivals: RIVALS.map((r, i) => makeRider(r.name, {
       ...bike, id: 'rival', vmax: def.rivalV * (0.95 + 0.015 * i), accel: 8.5, grip: 1.1,
     }, START_S + i * 2.5, i % 2 ? 1.8 : 4.6, r.aggression)),
+    cops: def.cops.map((f) => ({
+      at: START_S + track.length * f, phase: 'wait', time: 0,
+      rider: makeRider('Cảnh sát', { ...bike, id: 'cop', vmax: def.copV, accel: 11, grip: 1.3 }, 0, 2, 0.6),
+    })),
+    bust: 0,
     vehicles: [], hazards: makeHazards(track, rng), events: [], result: null,
   };
   spawnTraffic(st);
@@ -76,7 +86,7 @@ export function crash(st: RaceState, r: Rider) {
   r.attack = null;
 }
 
-const riders = (st: RaceState) => [st.player, ...st.rivals];
+const riders = (st: RaceState) => [st.player, ...st.rivals, ...st.cops.filter((c) => c.phase !== 'wait').map((c) => c.rider)];
 
 /** Đối thủ gần nhất trong tầm đánh, hoặc null. */
 export function targetOf(st: RaceState, r: Rider, reach: number): Rider | null {
@@ -202,6 +212,31 @@ function hit(st: RaceState, r: Rider, s: number, x: number, v: number, size: { l
   }
 }
 
+function stepCops(st: RaceState) {
+  const { player } = st;
+  let close = false;
+  for (const c of st.cops) {
+    const r = c.rider;
+    if (c.phase === 'wait' && player.s >= c.at) {
+      c.phase = 'chase';
+      r.s = r.ps = player.s - COP.spawnBehind;
+      r.x = r.px = -player.x * 0.5;
+      r.v = Math.min(r.bike.vmax, Math.max(player.v, 15));
+      r.safe = 1;
+      st.events.push({ type: 'siren', rider: r });
+    }
+    if (c.phase !== 'chase') continue;
+    c.time += DT;
+    const ds = Math.abs(r.s - player.s);
+    if (ds > COP.loseDistance || (c.time > COP.patience && ds > COP.range)) {
+      c.phase = 'gone';
+      st.events.push({ type: 'escaped', rider: r });
+    } else if (r.down === 0 && ds < COP.range && Math.abs(r.x - player.x) < COP.range) close = true;
+  }
+  const helpless = player.down > 0 || player.v < COP.slow;
+  st.bust = close && helpless ? st.bust + DT : 0;
+}
+
 /** Chạy một bước 1/60 giây. */
 export function stepRace(st: RaceState, input: Input) {
   const before = st.time;
@@ -211,9 +246,10 @@ export function stepRace(st: RaceState, input: Input) {
   for (const r of riders(st)) { r.ps = r.s; r.px = r.x; }
   stepTraffic(st);
   if (st.time < 0) return;
+  if (!st.result) stepCops(st);
   if (before < 0) st.events.push({ type: 'go', rider: player });
   for (const r of riders(st)) {
-    const cmd = r === player ? input : rivalInput(st, r);
+    const cmd = r === player ? input : r.bike.id === 'cop' ? copInput(st, r) : rivalInput(st, r);
     stepAttack(st, r, cmd);
     moveRider(st, r, cmd);
   }
@@ -221,7 +257,10 @@ export function stepRace(st: RaceState, input: Input) {
   for (const r of rivals) if (r.finishedAt === null && r.s >= track.finish) r.finishedAt = st.time;
   if (st.result) return;
   if (player.health <= 0) st.result = { kind: 'wrecked' };
-  else if (player.s >= track.finish) {
+  else if (st.bust >= COP.bustTime) {
+    st.result = { kind: 'busted' };
+    st.events.push({ type: 'busted', rider: player });
+  } else if (player.s >= track.finish) {
     st.result = { kind: 'finish', place: placeOf(st) };
     player.finishedAt = st.time;
   }

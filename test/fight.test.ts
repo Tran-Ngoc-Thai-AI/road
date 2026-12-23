@@ -72,6 +72,7 @@ test('không ai chạy trong lúc đếm ngược', () => {
 
 test('lái tự động đi hết chặng và có thứ hạng', () => {
   const st = createRace(RACES[0], BIKES[0], 1);
+  st.cops = []; // ở đây chỉ xét thứ hạng; chạy đủ cảnh sát nằm ở balance.test.ts
   let i = 0;
   for (; i < 60 * 300 && !st.result; i++) stepRace(st, autopilot(st, st.player, 2, 99));
   expect(st.result?.kind).toBe('finish');
