@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, SIDEWALK, VEHICLES, type VehicleType } from '../data';
+import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
 import type { RaceState, Rider } from '../sim/race';
-import { hazardGeometry, LIT, RiderModel, vehicleGeometry } from './models';
+import { buildCity, buildSkyline, THEMES } from './city';
+import { hazardGeometry, LIT, merge, paint, RiderModel, vehicleGeometry } from './models';
+import { Walkers } from './walkers';
 
 const lerp = THREE.MathUtils.lerp;
 const TINTS = [0xd8322a, 0x2f6fd0, 0xf0ead8, 0xf2c230, 0x3a9a58, 0xe87a2a, 0x8a4fb0, 0x59b8c4].map((c) => new THREE.Color(c));
@@ -15,50 +17,68 @@ export class RaceView {
   private fleet = {} as Record<VehicleType, Fleet>;
   private hazardMeshes: THREE.InstancedMesh[] = [];
   private models: { rider: Rider; model: RiderModel }[] = [];
+  private skyline: THREE.Mesh;
+  private walkers: Walkers;
+  private shadows: THREE.InstancedMesh;
+  private lamps?: THREE.InstancedMesh;
+  private beam?: THREE.SpotLight;
+  private rain?: THREE.LineSegments;
   private camX = 0;
   private shake = 0;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler(0, 0, 0, 'YXZ');
   private p = new THREE.Vector3();
+  private size = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
 
   constructor(private st: RaceState) {
-    this.scene.background = new THREE.Color(0x9cc9e8);
-    this.scene.fog = new THREE.Fog(0x9cc9e8, 80, 320);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x665544, 2));
-    const sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
-    sun.position.set(-0.5, 1, 0.6);
-    this.scene.add(sun, ribbon(st));
+    const theme = THEMES[st.def.time];
+    this.scene.background = sky(theme.top, theme.horizon);
+    this.scene.fog = new THREE.Fog(theme.horizon, theme.near, theme.far);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, theme.ground, theme.hemi));
+    const sun = new THREE.DirectionalLight(theme.sunColor, theme.sun);
+    sun.position.set(-0.6, 0.9, 0.5);
+    this.skyline = buildSkyline(st.def);
+    this.walkers = new Walkers(st);
+    this.scene.add(sun, buildCity(st.def, st.track), this.skyline, this.walkers.group);
+
+    this.shadows = this.instanced(new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: st.def.time === 'morning' ? 0.38 : 0.25, depthWrite: false }), st.def.traffic + 12);
+    if (st.def.time !== 'morning') {
+      const lamps = [new THREE.PlaneGeometry(0.5, 0.16).rotateY(Math.PI).translate(0, 0.8, -0.5), new THREE.PlaneGeometry(0.5, 0.12).translate(0, 0.8, 0.5)];
+      this.lamps = this.instanced(merge(lamps.map((g, i) => paint(g, i ? 0xff2a1a : 0xfff2c0))), new THREE.MeshBasicMaterial({ vertexColors: true }), st.def.traffic);
+      this.beam = new THREE.SpotLight(0xffeebb, st.def.time === 'night' ? 260 : 120, 45, 0.5, 0.7, 1.4);
+      this.scene.add(this.beam, this.beam.target);
+    }
+    if (st.def.time === 'rain') { this.rain = rainLines(); this.scene.add(this.rain); }
 
     for (const type of Object.keys(VEHICLES) as VehicleType[]) {
       const g = vehicleGeometry(type);
-      const mesh = (geo: THREE.BufferGeometry) => {
-        const im = new THREE.InstancedMesh(geo, LIT, st.def.traffic);
-        im.frustumCulled = false; // xe luôn ở quanh người chơi
-        im.count = 0;
-        this.scene.add(im);
-        return im;
-      };
-      this.fleet[type] = { tinted: mesh(g.tinted), fixed: mesh(g.fixed) };
+      this.fleet[type] = { tinted: this.instanced(g.tinted, LIT, st.def.traffic), fixed: this.instanced(g.fixed, LIT, st.def.traffic) };
     }
     for (const type of Object.keys(HAZARDS) as HazardType[]) {
-      const im = new THREE.InstancedMesh(hazardGeometry(type), LIT, 60);
-      im.frustumCulled = false;
-      im.count = 0;
+      const im = this.instanced(hazardGeometry(type), LIT, 60);
       im.userData.type = type;
       this.hazardMeshes.push(im);
-      this.scene.add(im);
     }
     this.models.push({ rider: st.player, model: new RiderModel(st.player.bike.color, 0xf0ead8, 0xd8322a) });
     st.rivals.forEach((rider, i) => this.models.push({ rider, model: new RiderModel(RIVALS[i].helmet, RIVALS[i].shirt, RIVALS[i].helmet, i === 1) }));
     for (const { model } of this.models) this.scene.add(model.root);
   }
 
-  private matrix(s: number, x: number, flip: boolean, y = 0) {
+  private instanced(geo: THREE.BufferGeometry, mat: THREE.Material, max: number) {
+    const im = new THREE.InstancedMesh(geo, mat, max);
+    im.frustumCulled = false; // vật luôn ở quanh người chơi, khỏi tính lại khung bao mỗi khung hình
+    im.count = 0;
+    this.scene.add(im);
+    return im;
+  }
+
+  private matrix(s: number, x: number, flip: boolean, y = 0, scale = this.one) {
     const p = this.st.track.world(s, x);
     this.e.set(Math.atan(p.grade) * (flip ? -1 : 1), -p.heading + (flip ? Math.PI : 0), 0);
-    return this.m.compose(this.p.set(p.x, p.y + y, p.z), this.q.setFromEuler(this.e), this.one);
+    return this.m.compose(this.p.set(p.x, p.y + y, p.z), this.q.setFromEuler(this.e), scale);
   }
 
   private poseRider(model: RiderModel, r: Rider, alpha: number) {
@@ -82,12 +102,20 @@ export class RaceView {
   update(alpha: number) {
     const { st, camera } = this, { track, player: r } = st;
     for (const f of Object.values(this.fleet)) f.tinted.count = f.fixed.count = 0;
+    this.shadows.count = 0;
+    let n = 0;
+    const shadow = (s: number, x: number, wid: number, len: number) =>
+      this.shadows.setMatrixAt(this.shadows.count++, this.matrix(s, x, false, 0.035, this.size.set(wid * 1.5, 1, len * 1.15)));
     for (const v of st.vehicles) {
       const f = this.fleet[v.type], i = f.fixed.count++;
       f.tinted.count = f.fixed.count;
       const m = this.matrix(lerp(v.ps, v.s, alpha), lerp(v.px, v.x, alpha), v.cruise < 0);
       f.fixed.setMatrixAt(i, m);
       f.tinted.setMatrixAt(i, m);
+      const d = VEHICLES[v.type], vs = lerp(v.ps, v.s, alpha), vx = lerp(v.px, v.x, alpha);
+      if (this.lamps) this.lamps.setMatrixAt(n, this.matrix(vs, vx, v.cruise < 0, 0, this.size.set(d.wid, 1, d.len + 0.12)));
+      n++;
+      shadow(vs, vx, d.wid, d.len);
       f.tinted.setColorAt(i, TINTS[Math.floor(v.tint * TINTS.length)]);
     }
     for (const f of Object.values(this.fleet)) {
@@ -102,7 +130,13 @@ export class RaceView {
       }
       im.instanceMatrix.needsUpdate = true;
     }
-    for (const { rider, model } of this.models) this.poseRider(model, rider, alpha);
+    if (this.lamps) { this.lamps.count = n; this.lamps.instanceMatrix.needsUpdate = true; }
+    for (const { rider, model } of this.models) {
+      this.poseRider(model, rider, alpha);
+      if (model.root.visible) shadow(lerp(rider.ps, rider.s, alpha), lerp(rider.px, rider.x, alpha), 0.7, 1.9);
+    }
+    this.shadows.instanceMatrix.needsUpdate = true;
+    this.walkers.update();
 
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha);
     this.camX = lerp(this.camX, x, 0.12);
@@ -114,26 +148,46 @@ export class RaceView {
     camera.rotateZ(-r.vx * 0.004);
     camera.fov = 62 + 20 * Math.min(1, r.v / (150 * KMH));
     camera.updateProjectionMatrix();
+
+    this.skyline.position.set(c.x, c.y, c.z);
+    if (this.beam) {
+      const a = track.world(s + 0.6, x), b = track.world(s + 14, x);
+      this.beam.position.set(a.x, a.y + 1.3, a.z);
+      this.beam.target.position.set(b.x, b.y, b.z);
+    }
+    if (this.rain) {
+      this.rain.position.copy(camera.position);
+      this.rain.rotation.y = -t.heading;
+      // trôi xuống và lùi về phía sau theo tốc độ
+      const k = (st.time * 1.6) % 1;
+      this.rain.position.y -= k * 14;
+    }
   }
 }
 
-function ribbon(st: RaceState) {
-  const { track } = st, w = track.halfWidth, out = w + SIDEWALK;
-  const pos: number[] = [], col: number[] = [];
-  const strip = (s0: number, s1: number, x0: number, x1: number, y: number, hex: number) => {
-    const c = new THREE.Color(hex);
-    const [a, b, d, e] = [track.world(s0, x0), track.world(s0, x1), track.world(s1, x0), track.world(s1, x1)];
-    for (const q of [a, b, d, b, e, d]) { pos.push(q.x, q.y + y, q.z); col.push(c.r, c.g, c.b); }
-  };
-  for (let s = 0; s < track.total; s += 5) {
-    strip(s, s + 5, -w, w, 0, 0x55565a);
-    strip(s, s + 5, w, out, 0.12, 0xb0a595);
-    strip(s, s + 5, -out, -w, 0.12, 0xb0a595);
-    if (s % 10 === 0) strip(s, s + 5, -0.1, 0.1, 0.02, 0xf2d75c);
+function sky(top: string, horizon: number) {
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 256;
+  const g = c.getContext('2d')!, grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, top);
+  grad.addColorStop(0.47, `#${new THREE.Color(horizon).getHexString()}`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Hai lớp hạt giống nhau xếp chồng, cách nhau 14 m, để vòng lặp rơi không bị giật. */
+function rainLines() {
+  const pos: number[] = [];
+  for (let i = 0; i < 700; i++) {
+    const x = (Math.random() - 0.5) * 26, y = Math.random() * 14 - 7, z = -Math.random() * 26 + 1;
+    for (const d of [0, 14]) pos.push(x, y + d, z, x + 0.05, y + d + 0.7, z - 0.22);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xcfe0ee, transparent: true, opacity: 0.4, fog: false }));
+  m.frustumCulled = false;
+  return m;
 }

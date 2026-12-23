@@ -8,7 +8,7 @@ import { createRace, stepRace } from './sim/race';
 import { Hud } from './ui';
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector<HTMLCanvasElement>('#game')!, antialias: true });
-const st = createRace(RACES[0], BIKES[0], 1);
+const st = createRace(RACES[Number(new URLSearchParams(location.search).get('r') ?? 0)], BIKES[0], 1);
 const view = new RaceView(st);
 const hud = new Hud(st);
 const dev = { st, renderer, bot: false };

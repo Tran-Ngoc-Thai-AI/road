@@ -6,14 +6,17 @@ import type { AttackType, HazardType, VehicleType } from '../data';
 
 type V3 = [number, number, number];
 
+export function paint(g: THREE.BufferGeometry, color: number) {
+  const c = new THREE.Color(color), n = g.getAttribute('position').count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+  return g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+
 function part(g: THREE.BufferGeometry, at: V3, color: number, rot: V3 = [0, 0, 0]) {
   const out = g.index ? g.toNonIndexed() : g;
   out.deleteAttribute('uv');
   out.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)));
-  const c = new THREE.Color(color), n = out.getAttribute('position').count, col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.toArray(col, i * 3);
-  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return out;
+  return paint(out, color);
 }
 export const box = (size: V3, at: V3, color: number, rot?: V3) => part(new THREE.BoxGeometry(...size), at, color, rot);
 export const cyl = (rTop: number, rBottom: number, h: number, at: V3, color: number, rot?: V3, sides = 8) => part(new THREE.CylinderGeometry(rTop, rBottom, h, sides), at, color, rot);
@@ -171,4 +174,14 @@ export class RiderModel {
     this.root.rotation.z = lean;
     for (const m of [...this.arms, ...this.legs]) m.rotation.set(0, 0, 0);
   }
+}
+
+/** Người đi bộ. vendor là gánh hàng rong. */
+export function walkerGeometry(vendor: boolean): { tinted: THREE.BufferGeometry; fixed: THREE.BufferGeometry } {
+  const fixed = [ball(0.15, [0, 1.55, 0], SKIN), box([0.14, 0.7, 0.16], [-0.1, 0.35, -0.08], 0x2a2c36), box([0.14, 0.7, 0.16], [0.1, 0.35, 0.08], 0x2a2c36)];
+  if (vendor) fixed.push(
+    part(new THREE.ConeGeometry(0.34, 0.22, 9), [0, 1.72, 0], 0xe8d59a), box([0.05, 0.05, 1.8], [0.2, 1.35, 0], 0x8a6a3c),
+    ...[-0.85, 0.85].flatMap((z) => [cyl(0.32, 0.22, 0.22, [0.2, 0.42, z], 0xb98a4a), box([0.4, 0.16, 0.4], [0.2, 0.6, z], z < 0 ? 0xe8702e : 0x7fb53a), box([0.02, 0.8, 0.02], [0.2, 0.95, z], 0x8a6a3c)]));
+  else fixed.push(ball(0.16, [0, 1.6, 0.02], 0x1c1a1a));
+  return { tinted: box([0.38, 0.72, 0.24], [0, 1.04, 0], WHITE), fixed: merge(fixed) };
 }

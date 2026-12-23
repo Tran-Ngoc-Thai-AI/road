@@ -92,7 +92,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` (gồm kiểm tra kiểu) �
 | ✅ 1. Đường và lái xe | Tuyến đường, ga, phanh, lái, lực văng khi cua, camera, đồng hồ tốc độ | Tăng tốc và phanh đúng giới hạn, đường liền mạch, cùng seed ra cùng kết quả | Lái hết một tuyến khối đơn giản bằng bàn phím |
 | ✅ 2. Xe cộ và ngã xe | Xe máy, ô tô, buýt, ba gác hai chiều, ổ gà, va chạm, ngã và chạy lại xe, độ bền | Va chạm ở tốc độ cao không xuyên qua, ngã rồi hồi phục, xe hỏng thì thua | Đâm xe thì ngã rồi chạy tiếp được |
 | ✅ 3. Đối thủ và đánh nhau | 7 đối thủ, đấm, đá, thứ hạng, về đích | Tầm đánh, thời gian chờ, xếp hạng, đá vào xe đang chạy thì ngã | Hoàn thành một chặng có thứ hạng đúng |
-| 4. Sài Gòn | Nhà ống, biển hiệu, dây điện, xe bánh mì, quán vỉa hè, người đi bộ, chợ, cầu, 3 thời điểm trong ngày, mưa | Cả 3 tuyến hợp lệ, không có vật cản chặn kín đường | Ảnh 3 chặng khác nhau rõ, chữ có dấu đúng |
+| ✅ 4. Sài Gòn | Nhà ống, biển hiệu, dây điện, xe bánh mì, quán vỉa hè, người đi bộ, chợ, cầu, 3 thời điểm trong ngày, mưa | Cả 3 tuyến hợp lệ, không có vật cản chặn kín đường | Ảnh 3 chặng khác nhau rõ, chữ có dấu đúng |
 | 5. Cảnh sát | Xuất hiện, đuổi, bắt, đèn chớp | Bắt đúng điều kiện, thoát được khi chạy nhanh | Bị bắt và trốn thoát đều xảy ra khi chơi thử |
 | 6. Tiền và menu | Màn hình chính, chọn chặng, cửa hàng, kết quả, tạm dừng, lưu game | Thưởng, phạt, mua xe thiếu tiền, dữ liệu lưu hỏng | Tải lại trang vẫn còn tiền, xe và chặng đã mở |
 | 7. Cảm ứng và âm thanh | Nút cảm ứng, nhắc xoay ngang, tự tạm dừng khi ẩn tab, tiếng máy, còi, va chạm, còi hú, nút tắt tiếng | Nhấn nhiều nút cùng lúc, thả nút khi mất focus | Chơi hết một chặng ở chế độ giả lập điện thoại |
@@ -129,4 +129,5 @@ Chọn cách an toàn nhất, ghi vào mục "Nhật ký" cuối plan rồi làm
 
 ## Nhật ký
 
-(chưa có)
+- Phase 4: nhà cửa gộp thành một khối cho mỗi 100 m thay vì dùng `InstancedMesh`, vì mỗi nhà một khác và cách này ít lệnh vẽ hơn. Xe cộ, vật cản và người đi bộ vẫn dùng `InstancedMesh`, tắt frustum culling nên không cần `computeBoundingSphere()`.
+- Phase 4: người đi bộ nằm ở phần hình ảnh, không nằm trong mô phỏng, vì họ luôn né kịp và không ảnh hưởng kết quả.
