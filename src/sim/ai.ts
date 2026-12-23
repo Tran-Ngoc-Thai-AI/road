@@ -35,6 +35,15 @@ export function makeHazards(track: Track, rng: () => number): Hazard[] {
   return out.sort((a, b) => a.s - b.s);
 }
 
+/** Vật cản có s trong khoảng [from, to]. Danh sách đã xếp theo s nên tìm nhị phân được. */
+export function hazardsBetween(list: Hazard[], from: number, to: number): Hazard[] {
+  let lo = 0, hi = list.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].s < from) lo = mid + 1; else hi = mid; }
+  let end = lo;
+  while (end < list.length && list[end].s <= to) end++;
+  return list.slice(lo, end);
+}
+
 function pickType(rng: () => number): VehicleType {
   let r = rng();
   for (const [type, d] of Object.entries(VEHICLES)) if ((r -= d.share) < 0) return type as VehicleType;
@@ -66,7 +75,7 @@ export function spawnTraffic(st: RaceState) {
 
 export function stepTraffic(st: RaceState) {
   const { vehicles, player } = st;
-  const barriers = st.hazards.filter((h) => h.type === 'barrier');
+  const barriers = hazardsBetween(st.hazards, player.s - BEHIND - 40, player.s + AHEAD + 40).filter((h) => h.type === 'barrier');
   for (const a of vehicles) {
     a.ps = a.s; a.px = a.x;
     const dir = Math.sign(a.cruise), d = VEHICLES[a.type];
@@ -104,7 +113,7 @@ export function autopilot(st: RaceState, r: Rider, want: number, vmax: number): 
     if (gap > -len - 1.8 && gap < 110 && closing > -2) near.push({ gap: Math.max(gap, 0), closing: Math.max(closing, 1), x, reach: (wid + 0.7) / 2 + 0.35 });
   };
   for (const o of st.vehicles) scan(o.s, o.x, o.v, VEHICLES[o.type].len, VEHICLES[o.type].wid);
-  for (const h of st.hazards) if (Math.abs(h.s - r.s) < 115) scan(h.s, h.x, 0, HAZARDS[h.type].len, HAZARDS[h.type].wid);
+  for (const h of hazardsBetween(st.hazards, r.s - 6, r.s + 115)) scan(h.s, h.x, 0, HAZARDS[h.type].len, HAZARDS[h.type].wid);
 
   let best = r.x, bestCost = Infinity, danger = 0;
   for (let cx = -w; cx <= w; cx += 0.5) {
@@ -115,7 +124,7 @@ export function autopilot(st: RaceState, r: Rider, want: number, vmax: number): 
       if (ttc > 3.5) continue;
       if (Math.abs(o.x - cx) < o.reach) risk = Math.max(risk, 3.5 - ttc);
       // vật nằm giữa đường đi tới làn đó
-      else if ((o.x - r.x) * (o.x - cx) < 0 && ttc < travel + 0.25) risk = Math.max(risk, 3.5 - ttc);
+      else if (r.v > 2 && (o.x - r.x) * (o.x - cx) < 0 && ttc < travel + 0.25) risk = Math.max(risk, 3.5 - ttc);
     }
     cost += risk * risk * 3;
     if (cost < bestCost) { bestCost = cost; best = cx; danger = risk; }

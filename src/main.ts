@@ -1,7 +1,8 @@
 import '../style.css';
 import * as THREE from 'three';
 import { BIKES, DT, RACES } from './data';
-import { readInput } from './input';
+import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
+import { bindKeyboard, controls } from './input';
 import { RaceView } from './render/view';
 import { buyBike, loadSave, type Save, settle, storeSave } from './save';
 import { autopilot } from './sim/ai';
@@ -10,12 +11,17 @@ import { hideScreen, homeHtml, Hud, pauseHtml, resultHtml, shopHtml, showScreen 
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector<HTMLCanvasElement>('#game')!, antialias: true });
 
+const touch = matchMedia('(pointer: coarse)');
+const portrait = matchMedia('(pointer: coarse) and (orientation: portrait)');
+
 let save = loadSave();
+setMuted(save.muted);
 let mode: 'menu' | 'race' | 'paused' | 'over' = 'menu';
 let raceIndex = 0;
 let st: RaceState;
 let view: RaceView | undefined;
 let hud: Hud | undefined;
+let sound: RaceSound | undefined;
 /** thời gian đã trôi từ lúc chặng kết thúc, để xem nốt cảnh trước khi hiện bảng kết quả */
 let after = 0;
 
@@ -29,7 +35,9 @@ addEventListener('resize', resize);
 function load(index: number, seed: number) {
   view?.dispose();
   hud?.remove();
+  sound?.stop();
   hud = undefined;
+  sound = undefined;
   st = createRace(RACES[index], BIKES.find((b) => b.id === save.bike)!, seed);
   view = new RaceView(st);
   after = 0;
@@ -41,7 +49,11 @@ function startRace(index: number) {
   raceIndex = index;
   hideScreen();
   load(index, Math.floor(Math.random() * 1e9));
-  hud = new Hud(st);
+  hud = new Hud(st, pause);
+  unlockAudio();
+  sound = new RaceSound(st);
+  controls.clear();
+  controls.autoGas = touch.matches;
   mode = 'race';
 }
 
@@ -57,8 +69,8 @@ const actions: Record<string, (arg: string) => void> = {
   shop: () => { demo(); showScreen('shop', shopHtml(save), actions); },
   race: (i) => startRace(Number(i)),
   retry: () => startRace(raceIndex),
-  resume: () => { hideScreen(); mode = 'race'; },
-  mute: () => { commit({ ...save, muted: !save.muted }); actions.home(''); },
+  resume: () => { hideScreen(); controls.clear(); resumeAudio(); mode = 'race'; },
+  mute: () => { commit({ ...save, muted: !save.muted }); setMuted(save.muted); actions.home(''); },
   ride: (id) => { commit({ ...save, bike: id }); actions.shop(''); },
   buy: (id) => { const next = buyBike(save, id); if (next) commit(next); actions.shop(''); },
 };
@@ -66,31 +78,40 @@ const actions: Record<string, (arg: string) => void> = {
 function pause() {
   if (mode !== 'race' || st.result) return;
   mode = 'paused';
+  pauseAudio();
   showScreen('pause', pauseHtml(), actions);
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', pause);
+portrait.addEventListener('change', () => { if (portrait.matches) pause(); });
+bindKeyboard();
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || e.repeat) return;
   if (mode === 'paused') actions.resume(''); else pause();
 });
 
 function playerInput(): Input {
-  if (mode === 'race' && !st.result && !dev.bot) return readInput();
+  if (mode === 'race' && !st.result && !dev.bot) return controls.read();
   // menu, hoặc đã xong chặng: xe tự chạy
   return autopilot(st, st.player, 2, st.result && mode !== 'menu' ? 12 : 99);
 }
 
 function step() {
+  const count = Math.ceil(-st.time);
   stepRace(st, playerInput());
   if (mode === 'menu') {
     if (st.result) { mode = 'over'; demo(); }
     return;
   }
+  if (st.time < 0 && Math.ceil(-st.time) !== count) sound!.countdown();
   for (const e of st.events) {
+    sound!.event(e);
     if (e.type === 'go') hud!.toast('Chạy!');
     else if (e.type === 'siren') hud!.toast('Cảnh sát!');
     else if (e.type === 'escaped') hud!.toast('Cắt đuôi!');
   }
   if (!st.result || mode !== 'race') return;
+  if (after === 0 && st.result.kind === 'finish') sound!.finish(st.result.place <= 3);
   if (after === 0) hud!.toast(st.result.kind === 'finish' ? `Hạng ${st.result.place}!` : st.result.kind === 'busted' ? 'Bị bắt!' : 'Xe nát!', 3);
   after += DT;
   if (after < 2) return;
@@ -116,4 +137,5 @@ renderer.setAnimationLoop((now) => {
   view!.update(acc / DT);
   renderer.render(view!.scene, view!.camera);
   hud?.update(st);
+  if (mode !== 'paused') sound?.update();
 });

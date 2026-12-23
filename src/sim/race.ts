@@ -1,7 +1,7 @@
 import {
   ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, COP, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES,
 } from '../data';
-import { type Hazard, copInput, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
+import { type Hazard, copInput, hazardsBetween, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
 import { makeRng } from './rng';
 import { Track } from './track';
 
@@ -159,7 +159,8 @@ export function moveRider(st: RaceState, r: Rider, input: Input) {
   r.v = Math.max(0, r.v + a * DT);
 
   const grip = r.bike.grip * def.grip;
-  const target = input.steer * 9.5 * Math.min(1, r.v / 9);
+  // đứng yên vẫn dắt xe sang ngang được, nếu không sẽ kẹt mãi trước rào chắn
+  const target = input.steer * 9.5 * Math.min(1, Math.max(0.25, r.v / 9));
   // đang loạng choạng thì gần như không lái được
   r.vx += (target - r.vx) * Math.min(1, (r.kicked > 0 ? 1.5 : 7) * grip * DT);
   const drift = (-p.curve * r.v * r.v * 0.45) / grip;
@@ -180,7 +181,7 @@ const RIDER = { len: 1.8, wid: 0.7 };
 function collide(st: RaceState, r: Rider) {
   if (r.safe > 0) return;
   for (const o of st.vehicles) hit(st, r, o.s, o.x, o.v, VEHICLES[o.type]);
-  for (const h of st.hazards) {
+  for (const h of hazardsBetween(st.hazards, r.s - 8, r.s + 8)) {
     if (h.type !== 'pothole') { hit(st, r, h.s, h.x, 0, HAZARDS[h.type]); continue; }
     // đi vào ổ gà: chỉ tính một lần, đúng lúc bánh xe qua tâm
     if (r.ps < h.s && r.s >= h.s && Math.abs(r.x - h.x) < HAZARDS.pothole.wid / 2 && r.v > 12) {

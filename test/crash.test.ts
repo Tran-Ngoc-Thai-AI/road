@@ -76,3 +76,12 @@ test('xe cộ luôn ở quanh người chơi và đúng chiều', () => {
     }
   }
 });
+
+test('dừng sát rào chắn vẫn dắt xe sang bên rồi chạy tiếp được', () => {
+  const st = setup(0);
+  st.hazards = [{ type: 'barrier', s: 203, x: 2 }];
+  run(st, 60, { gas: true });
+  expect(st.player.s).toBeLessThan(203);
+  run(st, 60 * 4, { gas: true, steer: -1 });
+  expect(st.player.s).toBeGreaterThan(210);
+});

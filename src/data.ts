@@ -16,7 +16,7 @@ export type BikeDef = {
 export const BIKES: BikeDef[] = [
   { id: 'cub', name: 'Cúp Cà Tàng', desc: 'Xe của ngoại để lại. Kêu to hơn chạy.', price: 0, vmax: 112 * KMH, accel: 8, grip: 1, durability: 100, color: 0x3f9c8f },
   { id: 'so', name: 'Sóng Gió 125', desc: 'Xe số quốc dân, bền và lanh.', price: 6_000_000, vmax: 128 * KMH, accel: 10, grip: 1.12, durability: 130, color: 0xc8342b },
-  { id: 'con', name: 'Cọp Côn Tay 150', desc: 'Lên ga là cả xóm biết.', price: 16_000_000, vmax: 148 * KMH, accel: 12.5, grip: 1.25, durability: 150, color: 0x2450c8 },
+  { id: 'con', name: 'Cọp Côn Tay 150', desc: 'Lên ga là cả xóm biết.', price: 14_000_000, vmax: 148 * KMH, accel: 12.5, grip: 1.25, durability: 150, color: 0x2450c8 },
 ];
 
 export type RaceDef = {
@@ -39,7 +39,7 @@ const R = (r: number) => 1 / r;
 
 export const RACES: RaceDef[] = [
   {
-    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 100 * KMH, cops: [0.55], copV: 106 * KMH, prizes: [2_500_000, 1_500_000, 1_000_000], fine: 500_000,
+    id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 106 * KMH, cops: [0.55], copV: 106 * KMH, prizes: [2_500_000, 1_500_000, 1_000_000], fine: 500_000,
     desc: 'Đường rộng, chợ đông, nắng đẹp. Hợp để làm quen.',
     segments: [
       { len: 400, curve: 0, zone: 'houses' }, { len: 250, curve: R(420), zone: 'houses' },
@@ -50,7 +50,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 114 * KMH, cops: [0.35], copV: 118 * KMH, prizes: [4_000_000, 2_500_000, 1_500_000], fine: 1_000_000,
+    id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 117 * KMH, cops: [0.35], copV: 118 * KMH, prizes: [4_000_000, 2_500_000, 1_500_000], fine: 1_000_000,
     desc: 'Đường trơn, thắng sớm vào. Có cầu qua sông.',
     segments: [
       { len: 350, curve: 0, zone: 'houses' }, { len: 260, curve: -R(260), zone: 'houses' },
@@ -63,7 +63,7 @@ export const RACES: RaceDef[] = [
     ],
   },
   {
-    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 130 * KMH, cops: [0.25, 0.65], copV: 134 * KMH, prizes: [8_000_000, 5_000_000, 3_000_000], fine: 2_000_000,
+    id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 133 * KMH, cops: [0.25, 0.65], copV: 134 * KMH, prizes: [8_000_000, 5_000_000, 3_000_000], fine: 2_000_000,
     desc: 'Cua gắt, xe đông, hai anh cảnh sát thức khuya.',
     segments: [
       { len: 350, curve: 0, zone: 'tower' }, { len: 220, curve: R(170), zone: 'tower' },

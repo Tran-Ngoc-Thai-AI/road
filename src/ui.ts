@@ -1,4 +1,5 @@
 import { BIKES, MAX_STAMINA, RACES, START_S } from './data';
+import { bindTouch } from './input';
 import type { Outcome, Save } from './save';
 import { kmh, placeOf, type RaceState, targetOf } from './sim/race';
 
@@ -12,7 +13,7 @@ export class Hud {
   private cache = new Map<string, string>();
   private toastUntil = 0;
 
-  constructor(st: RaceState) {
+  constructor(st: RaceState, onPause: () => void) {
     this.el.className = 'hud';
     this.el.innerHTML = `
       <div class="place"><b data-k="place"></b><span>/${st.rivals.length + 1}</span></div>
@@ -24,8 +25,15 @@ export class Hud {
       <div class="foe" data-k="foeBox"><span data-k="foe"></span><span class="bar"><i class="stamina" data-k="foeBar"></i></span></div>
       <div class="speed"><b data-k="speed"></b><span>km/h</span></div>
       <div class="cop" data-k="copBox"><span data-k="cop"></span></div>
+      <button class="pause-btn" data-k="pause" aria-label="Tạm dừng"><i></i><i></i></button>
+      <div class="pad">
+        <div><button data-touch="left" aria-label="Lái trái">◀</button><button data-touch="right" aria-label="Lái phải">▶</button></div>
+        <div><button data-touch="brake">Thắng</button><button data-touch="punch">Đấm</button><button data-touch="kick">Đá</button></div>
+      </div>
       <div class="big" data-k="big" role="status"></div>`;
     root.append(this.el);
+    this.el.querySelector('.pause-btn')!.addEventListener('click', onPause);
+    bindTouch(this.el.querySelector<HTMLElement>('.pad')!);
   }
 
   private set(key: string, value: string, prop: 'text' | 'width' | 'left' | 'opacity' = 'text') {
@@ -134,6 +142,6 @@ export function resultHtml(o: Outcome, raceIndex: number, result: NonNullable<Ra
   return `<div class="panel"><small>${race.name}</small><h2>${title}</h2><p>${note}</p>${money}${wallet(o.save)}
     ${o.unlockedNew ? `<p>Đã mở chặng <b>${RACES[raceIndex + 1].name}</b></p>` : ''}
     ${saved ? '' : '<p class="loss">Trình duyệt không cho lưu, tiến trình sẽ mất khi đóng trang.</p>'}
-    ${next ? `<button class="primary" data-act="race:${raceIndex + 1}">Chặng tiếp theo</button>` : ''}
-    <button class="${next ? '' : 'primary'}" data-act="retry">Chạy lại</button><button data-act="shop">Tiệm xe</button><button data-act="home">Về nhà</button></div>`;
+    <div class="acts">${next ? `<button class="primary" data-act="race:${raceIndex + 1}">Chặng tiếp theo</button>` : ''}
+    <button class="${next ? '' : 'primary'}" data-act="retry">Chạy lại</button><button data-act="shop">Tiệm xe</button><button data-act="home">Về nhà</button></div></div>`;
 }
