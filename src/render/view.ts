@@ -8,6 +8,9 @@ import { Walkers } from './walkers';
 const lerp = THREE.MathUtils.lerp;
 const TINTS = [0xd8322a, 0x2f6fd0, 0xf0ead8, 0xf2c230, 0x3a9a58, 0xe87a2a, 0x8a4fb0, 0x59b8c4].map((c) => new THREE.Color(c));
 
+/** nửa bề rộng vùng có bóng đổ (m) và cỡ ảnh bóng */
+const SHADOW_R = 45, SHADOW_MAP = 2048;
+
 type Fleet = { tinted: THREE.InstancedMesh; fixed: THREE.InstancedMesh };
 
 /** Dựng cảnh cho một chặng và vẽ trạng thái mô phỏng. */
@@ -33,19 +36,33 @@ export class RaceView {
   private size = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
 
-  constructor(private st: RaceState) {
+  private env: THREE.WebGLRenderTarget;
+  private sun: THREE.DirectionalLight;
+  private sunAxes: THREE.Vector3[];
+
+  constructor(private st: RaceState, renderer: THREE.WebGLRenderer, high: boolean) {
     const theme = THEMES[st.def.time];
-    this.scene.background = sky(theme.top, theme.horizon);
+    const backdrop = sky(theme.top, theme.horizon, theme.ground), pmrem = new THREE.PMREMGenerator(renderer);
+    this.scene.background = backdrop;
+    this.env = pmrem.fromEquirectangular(backdrop);
+    pmrem.dispose();
+    this.scene.environment = this.env.texture;
+    this.scene.environmentIntensity = theme.env;
     this.scene.fog = new THREE.Fog(theme.horizon, theme.near, theme.far);
     this.scene.add(new THREE.HemisphereLight(0xffffff, theme.ground, theme.hemi));
-    const sun = new THREE.DirectionalLight(theme.sunColor, theme.sun);
-    sun.position.set(-0.6, 0.9, 0.5);
+    const sun = this.sun = new THREE.DirectionalLight(theme.sunColor, theme.sun), z = new THREE.Vector3(-0.5, 1, 0.45).normalize();
+    const right = new THREE.Vector3(0, 1, 0).cross(z).normalize();
+    this.sunAxes = [right, z.clone().cross(right), z];
+    sun.castShadow = high;
+    sun.shadow.mapSize.setScalar(SHADOW_MAP);
+    Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 1, far: 260 });
+    sun.shadow.bias = -0.0013;
     this.skyline = buildSkyline(st.def);
     this.walkers = new Walkers(st);
-    this.scene.add(sun, buildCity(st.def, st.track), this.skyline, this.walkers.group);
+    this.scene.add(sun, sun.target, buildCity(st.def, st.track), this.skyline, this.walkers.group);
 
-    this.shadows = this.instanced(new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: st.def.time === 'morning' ? 0.38 : 0.25, depthWrite: false }), st.def.traffic + 12);
+    this.shadows = this.instanced(new THREE.PlaneGeometry(1.5, 1.4).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0, map: blob(), transparent: true, opacity: high ? 0.55 : 0.75, depthWrite: false }), st.def.traffic + 12);
     if (st.def.time !== 'morning') {
       const lamps = [new THREE.PlaneGeometry(0.5, 0.16).rotateY(Math.PI).translate(0, 0.8, -0.5), new THREE.PlaneGeometry(0.5, 0.12).translate(0, 0.8, 0.5)];
       this.lamps = this.instanced(merge(lamps.map((g, i) => paint(g, i ? 0xff2a1a : 0xfff2c0))), new THREE.MeshBasicMaterial({ vertexColors: true }), st.def.traffic);
@@ -72,13 +89,17 @@ export class RaceView {
       this.beacons.push(...lights);
       this.models.push({ rider, model });
     }
-    for (const { model } of this.models) this.scene.add(model.root);
+    for (const { model } of this.models) {
+      model.root.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+      this.scene.add(model.root);
+    }
   }
 
   private instanced(geo: THREE.BufferGeometry, mat: THREE.Material, max: number) {
     const im = new THREE.InstancedMesh(geo, mat, max);
     im.frustumCulled = false; // vật luôn ở quanh người chơi, khỏi tính lại khung bao mỗi khung hình
     im.count = 0;
+    im.castShadow = im.receiveShadow = mat === LIT;
     this.scene.add(im);
     return im;
   }
@@ -159,6 +180,7 @@ export class RaceView {
     camera.updateProjectionMatrix();
 
     this.skyline.position.set(c.x, c.y, c.z);
+    this.aimSun(track.world(s + SHADOW_R * 0.6, 0));
     if (this.beam) {
       const a = track.world(s + 0.6, x), b = track.world(s + 14, x);
       this.beam.position.set(a.x, a.y + 1.3, a.z);
@@ -173,6 +195,15 @@ export class RaceView {
     }
   }
 
+  /** Dời vùng đổ bóng theo người chơi, từng nấc đúng một điểm ảnh bóng để mép bóng không rung. */
+  private aimSun(at: { x: number; y: number; z: number }) {
+    const step = (SHADOW_R * 2) / SHADOW_MAP, [right, up, dir] = this.sunAxes, { position, target } = this.sun;
+    this.p.set(at.x, at.y, at.z);
+    const a = Math.round(this.p.dot(right) / step) * step, b = Math.round(this.p.dot(up) / step) * step, d = this.p.dot(dir);
+    target.position.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, b).addScaledVector(dir, d);
+    position.copy(target.position).addScaledVector(dir, 130);
+  }
+
   /** Trả bộ nhớ GPU khi đổi chặng. Vật liệu dùng chung (LIT, ảnh biển hiệu) được giữ lại. */
   dispose() {
     this.scene.traverse((o) => {
@@ -183,18 +214,39 @@ export class RaceView {
       }
     });
     (this.scene.background as THREE.Texture).dispose();
+    this.env.dispose();
+    this.sun.dispose();
   }
 }
 
-function sky(top: string, horizon: number) {
+let blobTexture: THREE.CanvasTexture | undefined;
+/** Vệt tối mềm dưới gầm xe. */
+function blob() {
+  if (blobTexture) return blobTexture;
   const c = document.createElement('canvas');
-  c.width = 2; c.height = 256;
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!, grad = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  grad.addColorStop(0, '#ffff');
+  grad.addColorStop(0.5, '#fffa');
+  grad.addColorStop(1, '#fff0');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return (blobTexture = new THREE.CanvasTexture(c));
+}
+
+/** Bầu trời dạng ảnh toàn cảnh: nửa trên là trời, nửa dưới là màu đất, dùng cho cả nền và phản chiếu. */
+function sky(top: string, horizon: number, ground: number) {
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 256;
   const g = c.getContext('2d')!, grad = g.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0, top);
-  grad.addColorStop(0.47, `#${new THREE.Color(horizon).getHexString()}`);
+  grad.addColorStop(0.28, top);
+  grad.addColorStop(0.49, `#${new THREE.Color(horizon).getHexString()}`);
+  grad.addColorStop(0.56, `#${new THREE.Color(ground).getHexString()}`);
   g.fillStyle = grad;
-  g.fillRect(0, 0, 2, 256);
+  g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

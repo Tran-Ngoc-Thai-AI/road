@@ -52,6 +52,11 @@ describe('đọc dữ liệu lưu', () => {
   test.each([null, '', '{hỏng', 'null', '5', '"x"', '[]', '{"money":-5,"bikes":"x","bike":"con","unlocked":99.5,"best":7}', '{"money":1e400,"best":{"cholon":0}}'])('dữ liệu hỏng %s thì về mặc định', (raw) => {
     expect(parseSave(raw)).toEqual(newSave());
   });
+  test('mức đồ họa: nhớ lựa chọn, giá trị lạ thì bỏ, bản lưu cũ vẫn đọc được', () => {
+    const old = { money: 7_000_000, bikes: ['cub', 'so'], bike: 'so', unlocked: 2, best: {}, muted: false };
+    expect(parseSave(JSON.stringify({ ...old, quality: 'low' }))).toEqual({ ...old, quality: 'low' });
+    for (const bad of ['ultra', 1, null, {}]) expect(parseSave(JSON.stringify({ ...old, quality: bad }))).toEqual(old);
+  });
   test('không dùng được xe chưa mua', () => {
     expect(parseSave('{"bikes":["cub"],"bike":"con"}').bike).toBe('cub');
   });

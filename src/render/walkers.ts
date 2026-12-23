@@ -28,6 +28,7 @@ export class Walkers {
       const mesh = (geo: THREE.BufferGeometry) => {
         const im = new THREE.InstancedMesh(geo, LIT, 60);
         im.frustumCulled = false;
+        im.castShadow = im.receiveShadow = true;
         this.group.add(im);
         return im;
       };

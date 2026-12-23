@@ -116,7 +116,7 @@ export function hazardGeometry(type: HazardType): THREE.BufferGeometry {
 export const copGear = () => [box([0.5, 0.34, 0.3], [0, 1.05, 0.72], WHITE), box([0.52, 0.08, 0.31], [0, 1.02, 0.72], 0x2450c8), cyl(0.02, 0.02, 0.7, [0, 1.5, 0.82], METAL)];
 export const beacon = (x: number, color: number) => new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.13, 0.14).translate(x, 1.88, 0.82), new THREE.MeshBasicMaterial({ color }));
 
-export const LIT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export const LIT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55 });
 
 /** Tay đua có khớp: xe, thân, hai tay, hai chân. */
 export class RiderModel {

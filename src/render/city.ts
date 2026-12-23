@@ -6,9 +6,9 @@ import { bannerUV, type BANNERS, SHOP_COUNT, shopUV, signAtlas, type UV, WHITE_U
 
 /** Màu trời, sương và ánh sáng theo thời điểm trong ngày. */
 export const THEMES = {
-  morning: { top: '#4f9fe0', horizon: 0xf3dcb4, near: 90, far: 330, hemi: 1.9, ground: 0x8a7458, sun: 2.4, sunColor: 0xffe2b0, road: 0x56555a, sign: 0.95, lit: 0, skyline: 0xd4c3a8 },
-  rain: { top: '#4d5a68', horizon: 0x8d9aa5, near: 40, far: 260, hemi: 1.7, ground: 0x4c5560, sun: 0.5, sunColor: 0xcfe0f0, road: 0x3b4048, sign: 0.85, lit: 0.35, skyline: 0x7c8995 },
-  night: { top: '#070a1e', horizon: 0x2a2147, near: 60, far: 300, hemi: 0.75, ground: 0x1d1830, sun: 0.25, sunColor: 0x8fa0ff, road: 0x4a4752, sign: 1, lit: 0.6, skyline: 0x1c1735 },
+  morning: { top: '#4f9fe0', horizon: 0xf3dcb4, near: 90, far: 330, hemi: 0.5, env: 0.75, ground: 0x8a7458, sun: 3.6, sunColor: 0xffe2b0, road: 0x56555a, sign: 0.95, lit: 0, skyline: 0xd4c3a8 },
+  rain: { top: '#4d5a68', horizon: 0x8d9aa5, near: 40, far: 260, hemi: 0.6, env: 1, ground: 0x4c5560, sun: 0.8, sunColor: 0xcfe0f0, road: 0x3b4048, sign: 0.85, lit: 0.35, skyline: 0x7c8995 },
+  night: { top: '#070a1e', horizon: 0x2a2147, near: 60, far: 300, hemi: 0.9, env: 1, ground: 0x1d1830, sun: 0.5, sunColor: 0x8fa0ff, road: 0x4a4752, sign: 1.25, lit: 0.6, skyline: 0x1c1735 },
 } as const;
 
 const CHUNK = 100;
@@ -124,7 +124,7 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
       if (y + 1.6 > h) break;
       for (const k of [-1, 1]) {
         const on = rng() < theme.lit, c = k * width * 0.23, ww = width * 0.17;
-        panel(on ? glow : lit, f, side, o - 0.04, y, y + 1.6, c - ww, c + ww, on ? pick(NEON) : 0x34495a, on ? 0.9 : 1);
+        panel(on ? glow : lit, f, side, o - 0.04, y, y + 1.6, c - ww, c + ww, on ? pick(NEON) : 0x34495a, on && night ? 1.3 : 1);
       }
       if (balcony) {
         block(lit, f, o - 0.8, o, y - 0.65, y - 0.5, -hw + 0.2, hw - 0.2, 0xe8e2d4, base);
@@ -148,12 +148,12 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
       panel(glow, f, side, o - 0.1, 2.6, 3.5, b + 0.1, b + bay - 0.1, 0xffffff, theme.sign, shopUV(Math.floor(rng() * SHOP_COUNT)));
     }
     // dải neon chạy dọc mép nhà
-    if (night) for (const k of [-1, 1]) panel(glow, f, side, o - 0.08, 4.2, h, k * hw - 0.12, k * hw + 0.12, pick([0xff3d8b, 0x2de2ff, 0xffd23d, 0x9b5bff]), 1);
+    if (night) for (const k of [-1, 1]) panel(glow, f, side, o - 0.08, 4.2, h, k * hw - 0.12, k * hw + 0.12, pick([0xff3d8b, 0x2de2ff, 0xffd23d, 0x9b5bff]), 4);
     for (let y = 5; y < h - 2; y += 3.4) {
       if (!night) { panel(lit, f, side, o - 0.05, y, y + 2, -hw + 0.6, hw - 0.6, 0x2e4a60); continue; }
       for (let b = -hw + 0.6; b < hw - 2; b += 2.4) {
         const on = rng() < 0.4;
-        panel(on ? glow : lit, f, side, o - 0.05, y, y + 2, b, b + 2, on ? pick(NEON) : 0x243447, on ? 0.8 : 1);
+        panel(on ? glow : lit, f, side, o - 0.05, y, y + 2, b, b + 2, on ? pick(NEON) : 0x243447, on ? 1.2 : 1);
       }
     }
     if (rng() < 0.7) panel(glow, f, side, o - 0.3, h - 5, h - 5 + width * 0.2, -hw * 0.8, hw * 0.8, 0xffffff, theme.sign, shopUV(Math.floor(rng() * SHOP_COUNT)));
@@ -208,7 +208,7 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
     const bridge = track.segmentAt(s).zone === 'bridge';
     block(lit, f, o - 0.12, o + 0.12, 0, 8.6, -0.12, 0.12, 0xa8a59c, night ? 0.7 : 1);
     block(lit, f, o - 2.2, o, 8.3, 8.42, -0.06, 0.06, 0x7d8488);
-    block(glow, f, o - 2.4, o - 1.6, 8.14, 8.28, -0.18, 0.18, night ? 0xffe0a0 : 0xe8e8e8, night ? 1.3 : 0.8);
+    block(glow, f, o - 2.4, o - 1.6, 8.14, 8.28, -0.18, 0.18, night ? 0xffe0a0 : 0xe8e8e8, night ? 6 : 0.8);
     if (bridge) continue;
     block(lit, f, o - 0.7, o + 0.7, 7.3, 7.42, -0.05, 0.05, 0x5f5a52);
     for (let i = 0; i < 7; i++) wire(f(o - 0.65 + i * 0.21, 7.45 - (i % 3) * 0.35, 0), next(o - 0.65 + i * 0.21, 7.45 - ((i + 1) % 3) * 0.35, 0), range(0.4, 1.3), s);
@@ -249,10 +249,14 @@ export function buildCity(def: RaceDef, track: Track): THREE.Group {
     if (zone !== 'bridge') banner(s, zone === 'market' ? 'CHỢ BÌNH AN' : texts[i % 3], 7);
   }
 
-  const lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  const lit = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: def.time === 'rain' ? 0.35 : 0.85 });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, map: signAtlas(), side: THREE.DoubleSide });
   const group = new THREE.Group();
-  for (const c of chunks) group.add(c.lit.mesh(lit, false), c.glow.mesh(glow, true));
+  for (const c of chunks) {
+    const m = c.lit.mesh(lit, false);
+    m.castShadow = m.receiveShadow = true;
+    group.add(m, c.glow.mesh(glow, true));
+  }
   return group;
 }
 

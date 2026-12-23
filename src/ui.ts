@@ -94,7 +94,7 @@ export function hideScreen() { root.querySelector('.screen')?.remove(); }
 const wallet = (s: Save) => `<p class="wallet">Trong ví <b>${vnd(s.money)}</b></p>`;
 const TIMES = { morning: 'Sáng', rain: 'Chiều mưa', night: 'Đêm' };
 
-export const homeHtml = (s: Save) => `
+export const homeHtml = (s: Save, high: boolean) => `
   <header><h1>Quái Xế <em>Sài Gòn</em></h1>${wallet(s)}</header>
   <section class="cards">${RACES.map((r, i) => {
     const locked = i >= s.unlocked, best = s.best[r.id], next = i === s.unlocked - 1;
@@ -108,6 +108,7 @@ export const homeHtml = (s: Save) => `
   <footer>
     <button data-act="shop">Tiệm xe</button>
     <button data-act="mute" aria-pressed="${s.muted}">${s.muted ? 'Bật tiếng' : 'Tắt tiếng'}</button>
+    <button data-act="quality:${high ? 'low' : 'high'}">Đồ họa: ${high ? 'Cao' : 'Thấp'}</button>
     <p class="keys"><kbd>W</kbd> ga <kbd>S</kbd> thắng <kbd>A</kbd><kbd>D</kbd> lái <kbd>J</kbd> đấm <kbd>K</kbd> đá <kbd>Esc</kbd> tạm dừng</p>
   </footer>`;
 

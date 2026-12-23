@@ -7,6 +7,8 @@ export type Save = {
   unlocked: number;
   best: Record<string, number>;
   muted: boolean;
+  /** mức đồ họa người chơi đã chọn; chưa chọn thì tùy máy */
+  quality?: 'high' | 'low';
 };
 
 const KEY = 'quai-xe-sai-gon';
@@ -29,6 +31,7 @@ export function parseSave(raw: string | null): Save {
     }
   }
   out.muted = d.muted === true;
+  if (d.quality === 'high' || d.quality === 'low') out.quality = d.quality;
   return out;
 }
 

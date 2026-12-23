@@ -1,5 +1,6 @@
 import '../style.css';
 import * as THREE from 'three';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BIKES, DT, RACES } from './data';
 import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
 import { bindKeyboard, controls } from './input';
@@ -9,12 +10,18 @@ import { autopilot } from './sim/ai';
 import { createRace, type Input, type RaceState, stepRace } from './sim/race';
 import { hideScreen, homeHtml, Hud, pauseHtml, resultHtml, shopHtml, showScreen } from './ui';
 
-const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector<HTMLCanvasElement>('#game')!, antialias: true });
-
 const touch = matchMedia('(pointer: coarse)');
 const portrait = matchMedia('(pointer: coarse) and (orientation: portrait)');
 
 let save = loadSave();
+/** Đổi mức đồ họa thì tải lại trang, vì bộ đệm HDR chỉ chọn được lúc tạo renderer. */
+const high = save.quality ? save.quality === 'high' : !touch.matches;
+const renderer = new THREE.WebGLRenderer({
+  canvas: document.querySelector<HTMLCanvasElement>('#game')!, antialias: true, outputBufferType: high ? THREE.HalfFloatType : THREE.UnsignedByteType,
+});
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = high;
+if (high) renderer.setEffects([new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.5, 1.6)]);
 setMuted(save.muted);
 let mode: 'menu' | 'race' | 'paused' | 'over' = 'menu';
 let raceIndex = 0;
@@ -36,7 +43,7 @@ function watchSpeed(dt: number) {
 }
 
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 2 : 1.5) * quality);
   renderer.setSize(innerWidth, innerHeight);
   if (view) view.camera.aspect = innerWidth / innerHeight;
 }
@@ -49,7 +56,7 @@ function load(index: number, seed: number) {
   hud = undefined;
   sound = undefined;
   st = createRace(RACES[index], BIKES.find((b) => b.id === save.bike)!, seed);
-  view = new RaceView(st);
+  view = new RaceView(st, renderer, high);
   after = 0;
   resize();
   Object.assign(dev, { st });
@@ -75,12 +82,16 @@ function demo() {
 }
 
 const actions: Record<string, (arg: string) => void> = {
-  home: () => { demo(); showScreen('home', homeHtml(save), actions); },
+  home: () => { demo(); showScreen('home', homeHtml(save, high), actions); },
   shop: () => { demo(); showScreen('shop', shopHtml(save), actions); },
   race: (i) => startRace(Number(i)),
   retry: () => startRace(raceIndex),
   resume: () => { hideScreen(); controls.clear(); resumeAudio(); mode = 'race'; },
   mute: () => { commit({ ...save, muted: !save.muted }); setMuted(save.muted); actions.home(''); },
+  quality: (q) => {
+    // trình duyệt chặn lưu thì tải lại trang cũng vô ích
+    if (commit({ ...save, quality: q as Save['quality'] })) location.reload();
+  },
   ride: (id) => { commit({ ...save, bike: id }); actions.shop(''); },
   buy: (id) => { const next = buyBike(save, id); if (next) commit(next); actions.shop(''); },
 };
