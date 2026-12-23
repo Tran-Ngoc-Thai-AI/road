@@ -1,5 +1,6 @@
 // Chụp 6 vị trí cố định và đo hiệu năng bằng một Chrome riêng. Cần `npm run dev -- --port 5199` đang chạy.
 // Dùng: node tools/shoot.mjs <thư mục ra> [high|low] [--phone] [--only=0,3] [--noperf]
+// --live: thay vì chụp, đổi chặng 10 lần xem bộ nhớ GPU có phình không, rồi để máy tự lái mỗi chặng 12 giây và đo fps.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,6 +59,38 @@ try {
   await send('Page.navigate', { url: 'http://localhost:5199/' });
   for (let i = 0; !(await run('!!window.__game?.st')); i++) { if (i > 40) throw new Error(`game không tải xong: ${log.join('; ')}`); await sleep(200); }
   mkdirSync(out, { recursive: true });
+  if (flags.includes('--live')) {
+    const memory = [], live = [];
+    for (let i = 0; i < 10; i++) {
+      await run(`__game.shot(${i % 3}, 1)`);
+      await sleep(400);
+      memory.push(await run('({ ...__game.renderer.info.memory, programs: __game.renderer.info.programs.length })'));
+    }
+    await run('__game.bot = true');
+    for (let i = 0; i < 3; i++) {
+      await send('Page.reload'); await sleep(500);
+      for (let k = 0; !(await run('!!window.__game?.st')); k++) { if (k > 40) throw new Error('game không tải lại được'); await sleep(200); }
+      await run(`__game.bot = true; document.querySelector('[data-act="race:${i}"]').click()`);
+      await sleep(3500);
+      live.push(await run(`new Promise((done) => {
+        const gaps = []; let last = 0, t0 = 0;
+        const tick = (t) => {
+          if (last) gaps.push(t - last); else t0 = t;
+          last = t;
+          if (t - t0 < 12000) return requestAnimationFrame(tick);
+          gaps.sort((a, b) => a - b);
+          done({ race: ${i}, s: Math.round(__game.st.player.s), v: Math.round(__game.st.player.v * 3.6), fps: Math.round(gaps.length / 12), p99ms: +gaps[Math.floor(gaps.length * 0.99)].toFixed(1), pixelRatio: __game.renderer.getPixelRatio() });
+        };
+        requestAnimationFrame(tick);
+      })`));
+      const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+      writeFileSync(join(out, `live-${i}${phone ? '-phone' : ''}.jpg`), Buffer.from(result.data, 'base64'));
+    }
+    const report = JSON.stringify({ quality, phone, memory, live, console: log, remote: [...remote] }, null, 1);
+    writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}.json`), report);
+    console.log(report);
+    finish(0);
+  }
   const perf = {};
   for (const [i, [race, seconds, name, fall = 0]] of SHOTS.entries()) {
     if (only ? !only.includes(i) : i > 5) continue;

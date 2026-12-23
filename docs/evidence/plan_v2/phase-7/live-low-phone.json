@@ -1,0 +1,84 @@
+{
+ "quality": "low",
+ "phone": true,
+ "memory": [
+  {
+   "geometries": 127,
+   "textures": 12,
+   "programs": 11
+  },
+  {
+   "geometries": 131,
+   "textures": 15,
+   "programs": 20
+  },
+  {
+   "geometries": 141,
+   "textures": 17,
+   "programs": 21
+  },
+  {
+   "geometries": 127,
+   "textures": 15,
+   "programs": 18
+  },
+  {
+   "geometries": 131,
+   "textures": 15,
+   "programs": 23
+  },
+  {
+   "geometries": 141,
+   "textures": 17,
+   "programs": 21
+  },
+  {
+   "geometries": 127,
+   "textures": 15,
+   "programs": 18
+  },
+  {
+   "geometries": 131,
+   "textures": 15,
+   "programs": 23
+  },
+  {
+   "geometries": 141,
+   "textures": 17,
+   "programs": 21
+  },
+  {
+   "geometries": 127,
+   "textures": 15,
+   "programs": 18
+  }
+ ],
+ "live": [
+  {
+   "race": 0,
+   "s": 357,
+   "v": 112,
+   "fps": 70,
+   "p99ms": 25.1,
+   "pixelRatio": 1.5
+  },
+  {
+   "race": 1,
+   "s": 354,
+   "v": 97,
+   "fps": 65,
+   "p99ms": 25.2,
+   "pixelRatio": 1.5
+  },
+  {
+   "race": 2,
+   "s": 355,
+   "v": 112,
+   "fps": 61,
+   "p99ms": 33.3,
+   "pixelRatio": 1.5
+  }
+ ],
+ "console": [],
+ "remote": []
+}

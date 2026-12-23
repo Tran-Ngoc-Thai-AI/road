@@ -31,8 +31,14 @@ Muốn thử trên điện thoại cùng mạng Wi-Fi: `npm run preview -- --hos
 | Đấm, đá | J, K | Nút Đấm, Đá |
 | Tạm dừng | Esc | Nút góc phải |
 
+## Đồ họa
+
+Nút "Đồ họa" ở menu đổi giữa hai mức. Mức Cao có bóng đổ và đèn tỏa sáng. Mức Thấp nhẹ hơn, là mặc định trên màn hình cảm ứng.
+
 ## Sửa game
 
 - Xe, chặng, tiền thưởng, độ khó: `src/data.ts`
 - Luật chơi, không phụ thuộc trình duyệt: `src/sim/`
 - Hình ảnh: `src/render/`. Chữ trên biển hiệu: `src/render/signs.ts`
+- Texture nằm ở `public/assets/`, nguồn và cách dựng lại ở `docs/assets.md`
+- Chụp ảnh và đo hiệu năng: chạy `npm run dev -- --port 5199`, rồi `node tools/shoot.mjs <thư mục ra>`. Cần Google Chrome
