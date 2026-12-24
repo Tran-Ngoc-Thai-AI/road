@@ -1,0 +1,32 @@
+{
+ "race": 1,
+ "quality": "low",
+ "phone": true,
+ "stop": false,
+ "firstSeenAt": {},
+ "s": 4109,
+ "time": 142,
+ "police": false,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 6
+ },
+ "panel": "Chiều mưa Bình Thạnh\nHạng 6\n\nPhải vào top 3 mới có thưởng.\n\n+400.000đ\n\nTrong đó thưởng chơi táo bạo 400.000đ\n\nTrong ví 400.000đ\n\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 400000,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "binhthanh": 6
+  },
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}

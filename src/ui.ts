@@ -169,7 +169,7 @@ export function resultHtml(o: Outcome, raceIndex: number, result: NonNullable<Ra
   const [title, note] = result.kind === 'busted' ? ['Bị bắt rồi!', 'Giấy tờ đâu, cho xem nào.']
     : result.kind === 'wrecked' ? ['Xe nát rồi!', 'Dắt bộ về tiệm sửa xe thôi.']
       : result.place === 1 ? ['Về nhất!', 'Cả phố ra đứng xem.']
-        : result.place <= 3 ? [`Hạng ${result.place}!`, 'Đủ để khoe với xóm.'] : [`Hạng ${result.place}`, 'Phải vào top 3 mới có thưởng.'];
+        : result.place <= 3 ? [`Hạng ${result.place}!`, 'Đủ để khoe với xóm.'] : [`Hạng ${result.place}`, 'Phải vào top 3 mới có thưởng hạng.'];
   const money = o.change > 0 ? `<p class="gain">+${vnd(o.change)}</p>` : o.change < 0 ? `<p class="loss">−${vnd(-o.change)} ${result.kind === 'busted' ? 'tiền phạt' : 'tiền sửa xe'}</p>` : '';
   const bonus = o.bonus > 0 ? `<p>Trong đó thưởng chơi táo bạo <b>${vnd(o.bonus)}</b></p>` : '';
   const next = result.kind === 'finish' && result.place <= 3 && raceIndex + 1 < RACES.length;

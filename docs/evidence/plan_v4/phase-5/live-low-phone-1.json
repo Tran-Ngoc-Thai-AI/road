@@ -1,0 +1,17 @@
+{
+ "quality": "low",
+ "phone": true,
+ "live": [
+  {
+   "loadMs": 4485,
+   "race": 1,
+   "s": 300,
+   "v": 111,
+   "fps": 43,
+   "p99ms": 41.7,
+   "pixelRatio": 0.75
+  }
+ ],
+ "console": [],
+ "remote": []
+}

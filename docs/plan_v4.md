@@ -1,6 +1,6 @@
 # Plan v4: "Quái Xế Sài Gòn" chơi đã tay hơn
 
-Status: APPROVED (2026-12-24).
+Status: APPROVED, đã xong cả 5 phase
 
 ## Context
 
@@ -70,7 +70,7 @@ Mỗi phase xong khi: `npm test` và `npm run build` đạt; đã chạy thử t
 | ✅ 2. Lách sát, Vọt, thưởng | Tính lách sát, thanh Vọt, phím L và nút cảm ứng, tiền thưởng ở bảng kết quả | Lách sát tính một lần mỗi xe, quẹt hông thì không tính; Vọt nhanh hơn, cạn thì hết, ngã mất một nửa; thưởng không vượt 20%, bị bắt hay nát xe thì không có; bản lưu cũ vẫn đọc được | Chạy liều thấy thanh đầy lên và có tiền; không dùng Vọt thì xe chạy y như cũ |
 | ✅ 3. Cảm giác va chạm | Khựng hình, tia lửa, rung, góc nhìn mở rộng khi Vọt, lửa ống xả, tiếng riêng từng món, tiếng gió khi lách sát | Khựng không làm đổi kết quả mô phỏng; số hạt không vượt giới hạn; bật giảm chuyển động thì không khựng, không rung | Ảnh lúc đánh trúng và lúc Vọt khác hẳn lúc thường, vẫn thấy rõ đường |
 | ✅ 4. Điện thoại và gợi ý | Vùng trượt ngón cái, xếp lại 4 nút bên phải, rung máy, gợi ý lượt đầu, cập nhật dòng phím ở menu | Trượt ít lái nhẹ, trượt nhiều lái gắt; đổi hướng ăn ngay; nhấc ngón thì thẳng lái; vừa lái vừa bấm nút được; đã về đích một lần thì hết gợi ý | Ở 844×390 các nút không chồng nhau, không che xe; cử chỉ hai ngón chạy đúng |
-| 5. Nghiệm thu | Chơi trọn 3 chặng ở 2 mức, bản `dist/` thật, đổi chặng 10 lần, README, chỉnh số lần cuối | Toàn bộ | Đạt mọi mục tiêu bên dưới |
+| ✅ 5. Nghiệm thu | Chơi trọn 3 chặng ở 2 mức, bản `dist/` thật, đổi chặng 10 lần, README, chỉnh số lần cuối | Toàn bộ | Đạt mọi mục tiêu bên dưới |
 
 **Phụ thuộc:** 1 và 2 không cần nhau. Phase 3 cần cả hai, phase 4 cần phase 2, phase 5 làm cuối.
 
@@ -121,3 +121,4 @@ Chọn cách an toàn nhất, ghi vào Nhật ký rồi làm tiếp. Bị kẹt 
 - Phase 2: đo 40 seed thấy chặng 1 khó hơn trước cho người chơi kiểu cũ (top 3 là 32/40, trước đó 37/40). Giảm nhịp ra đòn của đối thủ cầm vũ khí còn khoảng một nửa thì về lại 37/40. Tách test cân bằng kiểu cũ ra file riêng để chạy song song.
 - Phase 3: khựng hình nằm trong lớp `Clock` ở `src/feel.ts` thay vì viết thẳng trong `main.ts`, để test được là khựng không đổi kết quả. Khi hết khựng thì bỏ phần thời gian dư, nên game không chạy nhanh bù.
 - Phase 4: cần lái trên màn hình đứng yên thay vì hiện ở chỗ chạm, để không che xe lúc xe ở mép trái. Chạm chỗ nào bên trái cũng lái được. Gợi ý nằm ở `src/hints.ts`.
+- Phase 5: mọi mục tiêu đạt, không phải chỉnh số thêm. Sửa câu ở bảng kết quả cho người ngoài top 3, vì họ vẫn nhận thưởng táo bạo.

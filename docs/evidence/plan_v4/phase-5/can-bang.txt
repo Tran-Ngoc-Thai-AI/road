@@ -1,0 +1,9 @@
+{"race":1,"kind":"coVot","finish":20,"top3":18,"falls":0.2,"time":99.3,"bonus":179000}
+{"race":1,"kind":"giuVuKhi","finish":19,"top3":19,"falls":0.45,"time":101.58,"bonus":446315.79}
+{"race":1,"kind":"kieuCu","finish":18,"top3":18,"falls":0.45,"time":101.83,"bonus":430000}
+{"race":2,"kind":"coVot","finish":20,"top3":19,"falls":0.5,"time":120,"bonus":227000}
+{"race":2,"kind":"giuVuKhi","finish":20,"top3":20,"falls":0.6,"time":122.65,"bonus":296000}
+{"race":2,"kind":"kieuCu","finish":20,"top3":20,"falls":0.6,"time":122.1,"bonus":259000}
+{"race":3,"kind":"coVot","finish":20,"top3":20,"falls":0.4,"time":127.3,"bonus":468000}
+{"race":3,"kind":"giuVuKhi","finish":19,"top3":19,"falls":0.3,"time":128.79,"bonus":464210.53}
+{"race":3,"kind":"kieuCu","finish":19,"top3":19,"falls":0.35,"time":129.37,"bonus":464210.53}

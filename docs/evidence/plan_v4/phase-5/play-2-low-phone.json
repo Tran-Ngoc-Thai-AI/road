@@ -1,0 +1,35 @@
+{
+ "race": 2,
+ "quality": "low",
+ "phone": true,
+ "stop": false,
+ "firstSeenAt": {
+  "down": 906,
+  "chase": 1555
+ },
+ "s": 5128,
+ "time": 177,
+ "police": false,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 8
+ },
+ "panel": "Đêm Sài Gòn\nHạng 8\n\nPhải vào top 3 mới có thưởng.\n\n+420.000đ\n\nTrong đó thưởng chơi táo bạo 420.000đ\n\nTrong ví 420.000đ\n\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 420000,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "dem": 8
+  },
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}

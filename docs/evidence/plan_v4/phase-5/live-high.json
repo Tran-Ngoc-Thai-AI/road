@@ -1,0 +1,32 @@
+{
+ "quality": "high",
+ "phone": false,
+ "live": [
+  {
+   "race": 0,
+   "s": 345,
+   "v": 112,
+   "fps": 108,
+   "p99ms": 16.7,
+   "pixelRatio": 1
+  },
+  {
+   "race": 1,
+   "s": 326,
+   "v": 111,
+   "fps": 94,
+   "p99ms": 16.9,
+   "pixelRatio": 1
+  },
+  {
+   "race": 2,
+   "s": 331,
+   "v": 111,
+   "fps": 91,
+   "p99ms": 24.9,
+   "pixelRatio": 1
+  }
+ ],
+ "console": [],
+ "remote": []
+}

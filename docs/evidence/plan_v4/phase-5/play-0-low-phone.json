@@ -1,0 +1,34 @@
+{
+ "race": 0,
+ "quality": "low",
+ "phone": true,
+ "stop": false,
+ "firstSeenAt": {
+  "down": 559
+ },
+ "s": 3123,
+ "time": 113,
+ "police": false,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 3
+ },
+ "panel": "Sáng Chợ Lớn\nHạng 3!\n\nĐủ để khoe với xóm.\n\n+1.300.000đ\n\nTrong đó thưởng chơi táo bạo 300.000đ\n\nTrong ví 1.300.000đ\n\nChặng tiếp theo\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 1300000,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "cholon": 3
+  },
+  "muted": true,
+  "quality": "low"
+ },
+ "console": [],
+ "remote": []
+}

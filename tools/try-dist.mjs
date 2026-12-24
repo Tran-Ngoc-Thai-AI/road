@@ -11,7 +11,8 @@ const send = (method, params = {}) => new Promise((r) => { w.set(++id, r); ws.se
 const key = (type, code) => send('Input.dispatchKeyEvent', { type, code, key: code }), snap = async (n) => writeFileSync(join(out, n), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).data, 'base64'));
 for (const m of ['Runtime', 'Network', 'Page']) await send(m + '.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (!localStorage.getItem('quai-xe-sai-gon')) localStorage.setItem('quai-xe-sai-gon', '{"money":12500000,"bikes":["cub","so"],"bike":"so","unlocked":2,"best":{"cholon":1},"muted":true}')` });
-await sleep(1500); await send('Page.navigate', { url: 'http://localhost:4199/' });
+while (!(await fetch('http://localhost:4199/').catch(() => 0))) await sleep(200);
+await send('Page.navigate', { url: 'http://localhost:4199/' });
 for (let i = 0; i < 60 && !(await run(`!!document.querySelector('.screen.home')`)); i++) await sleep(200);
 const r = { home: (await run(`document.querySelector('.screen.home').innerText`)).replace(/\n+/g, ' / ') }; await sleep(1000); await snap('dist-menu.jpg');
 await run(`document.querySelector('[data-act="shop"]').click()`); r.shop = (await run(`document.querySelector('.screen.shop').innerText`)).replace(/\n+/g, ' / '); await snap('dist-tiem-xe.jpg');

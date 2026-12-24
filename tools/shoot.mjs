@@ -1,7 +1,7 @@
 // Chụp 6 vị trí cố định và đo hiệu năng bằng một Chrome riêng. Cần `npm run dev -- --port 5199` đang chạy.
 // Dùng: node tools/shoot.mjs <thư mục ra> [high|low] [--phone] [--only=0,3] [--noperf]
 // --parts: liệt kê các lưới nhiều tam giác nhất trong từng cảnh.
-// --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps. --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
+// --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps (--only=1 để đo riêng một chặng). --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
 // --play=<chặng> [--stop]: máy tự lái trọn chặng ở tốc độ nhanh tới bảng kết quả, chụp lúc ngã, lúc cảnh sát đuổi và lúc xong. --stop: dừng xe khi cảnh sát bám theo để bị bắt (dẹp hết xe cộ, kẻo bị tông nát xe trước).
 // --touch (kèm --phone): lái bằng cử chỉ hai ngón trên lượt đầu của người mới.
 // --calm: giả lập máy bật giảm chuyển động.
@@ -79,12 +79,14 @@ try {
   }
   if (flags.includes('--live')) {
     const live = [];
-    for (let i = 0; i < 3; i++) {
+    for (const i of only ?? [0, 1, 2]) {
+      const t0 = Date.now();
       await send('Page.reload'); await sleep(500);
       for (let k = 0; !(await run('!!window.__game?.st')); k++) { if (k > 40) throw new Error('game không tải lại được'); await sleep(200); }
+      const loadMs = Date.now() - t0;
       await run(`__game.bot = true; document.querySelector('[data-act="race:${i}"]').click()`);
       await sleep(3500);
-      live.push(await run(`new Promise((done) => {
+      live.push({ loadMs, ...await run(`new Promise((done) => {
         const gaps = []; let last = 0, t0 = 0;
         const tick = (t) => {
           if (last) gaps.push(t - last); else t0 = t;
@@ -94,12 +96,12 @@ try {
           done({ race: ${i}, s: Math.round(__game.st.player.s), v: Math.round(__game.st.player.v * 3.6), fps: Math.round(gaps.length / 12), p99ms: +gaps[Math.floor(gaps.length * 0.99)].toFixed(1), pixelRatio: __game.renderer.getPixelRatio() });
         };
         requestAnimationFrame(tick);
-      })`));
+      })`) });
       const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
       writeFileSync(join(out, `live-${i}${phone ? '-phone' : ''}.jpg`), Buffer.from(result.data, 'base64'));
     }
     const report = JSON.stringify({ quality, phone, live, console: log, remote: [...remote] }, null, 1);
-    writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}.json`), report);
+    writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}${only ? `-${only}` : ''}.json`), report);
     console.log(report);
     finish(0);
   }

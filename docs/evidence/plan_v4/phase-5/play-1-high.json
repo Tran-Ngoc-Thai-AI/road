@@ -1,0 +1,34 @@
+{
+ "race": 1,
+ "quality": "high",
+ "phone": false,
+ "stop": false,
+ "firstSeenAt": {
+  "chase": 2178
+ },
+ "s": 4131,
+ "time": 135,
+ "police": false,
+ "down": false,
+ "chase": false,
+ "result": {
+  "kind": "finish",
+  "place": 4
+ },
+ "panel": "Chiều mưa Bình Thạnh\nHạng 4\n\nPhải vào top 3 mới có thưởng.\n\n+560.000đ\n\nTrong đó thưởng chơi táo bạo 560.000đ\n\nTrong ví 560.000đ\n\nChạy lại\nTiệm xe\nVề nhà",
+ "save": {
+  "money": 560000,
+  "bikes": [
+   "cub"
+  ],
+  "bike": "cub",
+  "unlocked": 3,
+  "best": {
+   "binhthanh": 4
+  },
+  "muted": true,
+  "quality": "high"
+ },
+ "console": [],
+ "remote": []
+}

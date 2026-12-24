@@ -1,0 +1,69 @@
+{
+ "quality": "high",
+ "phone": false,
+ "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "perf": {
+  "sang-1": {
+   "s": 313,
+   "down": 0,
+   "result": null,
+   "fps": 85,
+   "p95ms": 16.7,
+   "calls": 239,
+   "tris": 653342,
+   "pixelRatio": 1
+  },
+  "sang-2": {
+   "s": 1276,
+   "down": 0,
+   "result": null,
+   "fps": 98,
+   "p95ms": 16.6,
+   "calls": 203,
+   "tris": 504018,
+   "pixelRatio": 1
+  },
+  "mua-1": {
+   "s": 499,
+   "down": 0,
+   "result": null,
+   "fps": 120,
+   "p95ms": 8.8,
+   "calls": 239,
+   "tris": 605502,
+   "pixelRatio": 1
+  },
+  "mua-2": {
+   "s": 1188,
+   "down": 0,
+   "result": null,
+   "fps": 116,
+   "p95ms": 8.7,
+   "calls": 139,
+   "tris": 140004,
+   "pixelRatio": 1
+  },
+  "dem-1": {
+   "s": 252,
+   "down": 0,
+   "result": null,
+   "fps": 107,
+   "p95ms": 16.7,
+   "calls": 247,
+   "tris": 397496,
+   "pixelRatio": 1
+  },
+  "dem-2": {
+   "s": 1086,
+   "down": 0,
+   "result": null,
+   "fps": 89,
+   "p95ms": 16.6,
+   "calls": 196,
+   "tris": 615449,
+   "pixelRatio": 1
+  }
+ },
+ "console": [],
+ "remote": []
+}
