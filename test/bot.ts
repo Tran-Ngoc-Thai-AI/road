@@ -2,12 +2,13 @@ import { BIKES, DT, RACES } from '../src/data';
 import { autopilot } from '../src/sim/ai';
 import { createRace, stepRace } from '../src/sim/race';
 
-/** Người lái tự động: chạy hết ga, né xe, đấm khi có người bên cạnh. Trả về kết quả từng seed. */
-export function botRuns(race: number, bike: number, seeds = 20) {
+/** Người lái tự động: chạy hết ga, né xe, đấm khi có người bên cạnh. Trả về kết quả từng seed. old: chơi kiểu cũ, vứt mọi vũ khí giật được. */
+export function botRuns(race: number, bike: number, { seeds = 20, old = false } = {}) {
   return Array.from({ length: seeds }, (_, seed) => {
     const st = createRace(RACES[race], BIKES[bike], seed + 1);
     let falls = 0, rivalFalls = 0, slowest = Infinity;
     while (!st.result && st.time < 400) {
+      if (old) st.player.weapon = null;
       stepRace(st, { ...autopilot(st, st.player, 2, 99), punch: true });
       for (const e of st.events) if (e.type === 'crash') { if (e.rider === st.player) falls++; else rivalFalls++; }
       if (st.time > 10) slowest = Math.min(slowest, st.player.v);

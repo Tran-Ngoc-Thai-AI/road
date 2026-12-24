@@ -15,11 +15,12 @@ canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
 .route .me { top: -5px; width: 18px; height: 18px; margin-left: -9px; background: var(--vang); border: 3px solid var(--do); z-index: 1; }
 .bars { left: 22px; bottom: 18px; display: grid; gap: 6px; font-size: 15px; }
 .bars label { display: grid; grid-template-columns: 40px 170px; align-items: center; }
+.arm { height: 22px; font-size: 17px; line-height: 22px; color: var(--vang); }
 .bar { display: block; height: 12px; border-radius: 3px; background: #0008; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 100%; }
 .stamina { background: var(--vang); }
 .health { background: #5fd08a; }
-.foe { top: 52px; left: 50%; width: 200px; margin-left: -100px; text-align: center; transition: opacity .15s; opacity: 0; }
+.foe { top: 52px; left: 50%; width: 260px; margin-left: -130px; text-align: center; transition: opacity .15s; opacity: 0; }
 .speed { right: 24px; bottom: 12px; font-size: 18px; }
 .speed b { font-size: 58px; line-height: 1; font-style: italic; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .big { top: 24%; left: 0; right: 0; text-align: center; font-size: clamp(34px, 8vw, 84px); font-weight: 900; font-style: italic; color: var(--vang); text-shadow: 0 4px 0 var(--do), 0 8px 18px #0009; }

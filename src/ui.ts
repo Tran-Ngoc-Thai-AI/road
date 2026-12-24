@@ -1,4 +1,4 @@
-import { BIKES, MAX_STAMINA, RACES, START_S } from './data';
+import { BIKES, MAX_STAMINA, RACES, START_S, WEAPONS } from './data';
 import { bindTouch } from './input';
 import type { Outcome, Save } from './save';
 import { kmh, placeOf, type RaceState, targetOf } from './sim/race';
@@ -21,6 +21,7 @@ export class Hud {
       <div class="bars">
         <label>Sức <span class="bar"><i class="stamina" data-k="stamina"></i></span></label>
         <label>Xe <span class="bar"><i class="health" data-k="health"></i></span></label>
+        <div class="arm" data-k="armBox"><b data-k="arm"></b></div>
       </div>
       <div class="foe" data-k="foeBox"><span data-k="foe"></span><span class="bar"><i class="stamina" data-k="foeBar"></i></span></div>
       <div class="speed"><b data-k="speed"></b><span>km/h</span></div>
@@ -60,8 +61,10 @@ export class Hud {
     this.set('me', along(p.s), 'left');
     st.rivals.forEach((r, i) => this.set(`r${i}`, along(r.s), 'left'));
     const foe = p.down > 0 ? null : targetOf(st, p, 4);
+    this.set('armBox', p.weapon ? '1' : '0', 'opacity');
+    if (p.weapon) this.set('arm', `${WEAPONS[p.weapon.type].name} ×${p.weapon.uses}`);
     this.set('foeBox', foe ? '1' : '0', 'opacity');
-    if (foe) { this.set('foe', foe.name); this.set('foeBar', pct(foe.stamina / MAX_STAMINA), 'width'); }
+    if (foe) { this.set('foe', foe.windup > 0 ? `${foe.name} đang vung!` : foe.weapon ? `${foe.name} · ${WEAPONS[foe.weapon.type].name}` : foe.name); this.set('foeBar', pct(foe.stamina / MAX_STAMINA), 'width'); }
 
     const cop = st.cops.filter((c) => c.phase === 'chase').map((c) => p.s - c.rider.s).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
     this.set('copBox', cop === undefined ? '0' : '1', 'opacity');

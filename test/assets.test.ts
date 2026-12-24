@@ -46,6 +46,7 @@ test('xe máy và tay đua đủ node, đúng cỡ, không quá nặng', async (
   // khớp vai và hông đối xứng hai bên
   for (const n of ['Arm', 'Leg']) expect(models[`${n}L`].position.x).toBeCloseTo(-models[`${n}R`].position.x);
   expect(models.NonLa && models.Cop).toBeTruthy();
+  for (const n of ['Dep', 'Choi', 'Chao']) expect(tris(n), n).toBeLessThanOrEqual(600);
   // balô màu tối: màu đỉnh phải được xuất đúng, không phải kênh trắng mặc định của Blender
   expect(Math.max(...models.Pack.geometry.getAttribute('color').array.slice(0, 300))).toBeLessThan(0.2);
 });

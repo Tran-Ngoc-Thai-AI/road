@@ -22,6 +22,7 @@
     ['Con', (m) => {}, true],
     ['Cub', (m) => m.poseAttack('punch', 1, 0.17)], ['So', (m) => m.poseAttack('punch', -1, 0.17)],
     ['Con', (m) => m.poseAttack('kick', 1, 0.17)], ['Cub', (m) => m.poseAttack('kick', -1, 0.17)],
+    ['Cub', (m) => { m.hold('dep', 1); }], ['So', (m) => { m.hold('choi', 1); m.poseWindup(1, 1); }], ['Con', (m) => { m.hold('chao', -1); m.poseWindup(-1, 1); }], ['Cub', (m) => { m.hold('choi', -1); m.poseAttack('punch', -1, 0.17); }],
     ['So', (m) => m.poseFall(0.12, 1)], ['Con', (m) => m.poseFall(0.4, 1.6)], ['Cub', (m) => m.poseFall(0.8, 3)],
   ];
   const colors = [[0x3f9c8f, 0xf0ead8, 0xd8322a], [0xc8342b, 0x3a9a58, 0xf0ead8], [0x2450c8, 0xf2c230, 0x2f6fd0]];

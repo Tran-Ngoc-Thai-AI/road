@@ -1,5 +1,5 @@
 import { ATTACKS, COP, DT, HAZARDS, type HazardType, START_S, SIDEWALK, VEHICLES, type VehicleType } from '../data';
-import { type Input, type RaceState, type Rider, targetOf } from './race';
+import { type Input, punchReach, type RaceState, type Rider, targetOf } from './race';
 import type { Track } from './track';
 
 export type Vehicle = {
@@ -143,7 +143,7 @@ export function rivalInput(st: RaceState, r: Rider): Input {
   const fighting = Math.abs(gap) < 10 && player.down === 0 && r.aggression > 0.45;
   const want = fighting ? player.x + (Math.sign(r.x - player.x) || 1) * 1.4 : 1.2 + r.aggression * 4;
   const cmd = autopilot(st, r, want, r.bike.vmax * pace);
-  if (targetOf(st, r, ATTACKS.punch.reach) === player && rng() < r.aggression * 0.9 * DT) cmd[rng() < 0.65 ? 'punch' : 'kick'] = true;
+  if (targetOf(st, r, punchReach(r)) === player && rng() < r.aggression * 0.9 * DT) cmd[rng() < 0.65 ? 'punch' : 'kick'] = true;
   return cmd;
 }
 

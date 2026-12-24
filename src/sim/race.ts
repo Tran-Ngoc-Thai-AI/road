@@ -1,5 +1,5 @@
 import {
-  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, COP, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES,
+  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, COP, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES, WEAPONS, type WeaponType, WINDUP,
 } from '../data';
 import { type Hazard, copInput, hazardsBetween, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
 import { makeRng } from './rng';
@@ -29,10 +29,18 @@ export type Rider = {
   cooldown: number;
   /** đòn đang ra, side -1 là bên trái; t đếm lên từ 0 để vẽ */
   attack: null | { type: AttackType; side: number; t: number };
+  /** vũ khí đang cầm và số cú trúng còn lại */
+  weapon: null | { type: WeaponType; uses: number };
+  /** thời gian còn giơ vũ khí trước khi đánh xuống, 0 là không giơ */
+  windup: number;
   finishedAt: number | null;
 };
 
-export type RaceEvent = { type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'go' | 'siren' | 'escaped' | 'busted'; rider: Rider };
+export type RaceEvent = {
+  type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'windup' | 'steal' | 'break' | 'go' | 'siren' | 'escaped' | 'busted'; rider: Rider;
+  /** với 'hit' và 'swing': người đánh và vũ khí đã dùng */
+  by?: Rider; weapon?: WeaponType;
+};
 
 export type Cop = { rider: Rider; at: number; phase: 'wait' | 'chase' | 'gone'; time: number };
 
@@ -52,7 +60,7 @@ export type RaceState = {
 function makeRider(name: string, bike: BikeDef, s: number, x: number, aggression = 0): Rider {
   return {
     name, aggression, bike, s, x, v: 0, vx: 0, ps: s, px: x, health: bike.durability, down: 0, thrown: 0, safe: 0,
-    stamina: MAX_STAMINA, kicked: 0, cooldown: 0, attack: null, finishedAt: null,
+    stamina: MAX_STAMINA, kicked: 0, cooldown: 0, attack: null, weapon: null, windup: 0, finishedAt: null,
   };
 }
 
@@ -70,6 +78,8 @@ export function createRace(def: RaceDef, bike: BikeDef, seed: number): RaceState
     bust: 0,
     vehicles: [], hazards: makeHazards(track, rng), events: [], result: null,
   };
+  const fierce = [...st.rivals].sort((a, b) => b.aggression - a.aggression);
+  def.weapons.forEach((type, i) => { fierce[i].weapon = { type, uses: WEAPONS[type].uses }; });
   spawnTraffic(st);
   return st;
 }
@@ -84,6 +94,8 @@ export function crash(st: RaceState, r: Rider) {
   r.vx = 0;
   r.kicked = 0;
   r.attack = null;
+  r.weapon = null;
+  r.windup = 0;
 }
 
 const riders = (st: RaceState) => [st.player, ...st.rivals, ...st.cops.filter((c) => c.phase !== 'wait').map((c) => c.rider)];
@@ -102,18 +114,47 @@ export function targetOf(st: RaceState, r: Rider, reach: number): Rider | null {
 function stepAttack(st: RaceState, r: Rider, input: Input) {
   r.cooldown = Math.max(0, r.cooldown - DT);
   if (r.attack && (r.attack.t += DT) > 0.35) r.attack = null;
+  if (r.windup > 0) {
+    r.windup = Math.max(0, r.windup - DT);
+    if (r.windup === 0) strike(st, r, 'punch');
+    return;
+  }
   const type = input.kick ? 'kick' : input.punch ? 'punch' : null;
   if (!type || r.cooldown > 0 || r.down > 0) return;
-  const a = ATTACKS[type], o = targetOf(st, r, a.reach);
+  // đối thủ phải giơ vũ khí lên trước, người chơi thì đánh ngay
+  if (type === 'punch' && r.weapon && r !== st.player) {
+    r.windup = WINDUP;
+    st.events.push({ type: 'windup', rider: r });
+  } else strike(st, r, type);
+}
+
+/** Tầm đánh của cú đấm, tính cả vũ khí đang cầm. */
+export const punchReach = (r: Rider) => (r.weapon ? WEAPONS[r.weapon.type] : ATTACKS.punch).reach;
+
+function strike(st: RaceState, r: Rider, type: AttackType) {
+  const held = type === 'punch' ? r.weapon : null, weapon = held?.type;
+  const a = weapon ? WEAPONS[weapon] : ATTACKS[type], o = targetOf(st, r, a.reach);
   const side = o ? Math.sign(o.x - r.x) || 1 : 1;
   r.cooldown = a.cooldown;
   r.attack = { type, side, t: 0 };
-  st.events.push({ type: 'swing', rider: r });
+  st.events.push({ type: 'swing', rider: r, weapon });
   if (!o) return;
   o.stamina -= a.damage;
   o.vx += side * a.push;
   if (type === 'kick') o.kicked = 0.5;
-  st.events.push({ type: 'hit', rider: o });
+  st.events.push({ type: 'hit', rider: o, by: r, weapon });
+  if (held && --held.uses <= 0) {
+    r.weapon = null;
+    st.events.push({ type: 'break', rider: r, weapon });
+  }
+  // đấm đúng lúc đang giơ, hoặc đánh ngã, thì giật được vũ khí
+  if (r === st.player && o.weapon && (o.stamina <= 0 || (o.windup > 0 && type === 'punch'))) {
+    const { type: got } = o.weapon;
+    r.weapon = { type: got, uses: WEAPONS[got].uses };
+    o.weapon = null;
+    o.windup = 0;
+    st.events.push({ type: 'steal', rider: r, weapon: got });
+  }
   if (o.stamina <= 0) crash(st, o);
 }
 

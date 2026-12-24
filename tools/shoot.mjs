@@ -3,6 +3,7 @@
 // --parts: liệt kê các lưới nhiều tam giác nhất trong từng cảnh.
 // --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps. --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
 // --play=<chặng> [--stop]: máy tự lái trọn chặng ở tốc độ nhanh tới bảng kết quả, chụp lúc ngã, lúc cảnh sát đuổi và lúc xong. --stop: dừng xe khi cảnh sát bám theo để bị bắt (dẹp hết xe cộ, kẻo bị tông nát xe trước).
+// --fight: dựng tay cảnh đánh nhau (đối thủ giơ vũ khí, đang cầm, đánh trúng) rồi chụp.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,6 +98,21 @@ try {
     const report = JSON.stringify({ quality, phone, live, console: log, remote: [...remote] }, null, 1);
     writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}.json`), report);
     console.log(report);
+    finish(0);
+  }
+  if (flags.includes('--fight')) {
+    await run(`document.querySelector('[data-act="race:${only?.[0] ?? 0}"]').click(); __game.speed = 0`);
+    // foe: đối thủ hung hăng nhất, đứng cách người chơi 1,4 m; thời gian đứng yên nên cảnh giữ nguyên để chụp
+    const scene = async (name, code) => {
+      await run(`(() => { const st = __game.st, p = st.player, foe = st.rivals.find((r) => r.name === 'Hai Cà Khịa'), at = (r, s, x) => Object.assign(r, { s, ps: s, x, px: x, v: 25, down: 0, attack: null, windup: 0, stamina: 60 });
+        st.time = 20; st.vehicles = []; st.hazards = []; at(p, 460, 2); p.weapon = null; ${code} })()`);
+      await sleep(900);
+      writeFileSync(join(out, `${name}${phone ? '-phone' : ''}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).result.data, 'base64'));
+    };
+    for (const type of ['dep', 'choi', 'chao']) await scene(`vung-${type}`, `at(foe, 461.2, 3.4); foe.weapon = { type: '${type}', uses: 4 }; foe.windup = 0.1;`);
+    await scene('cam-chao', `at(foe, 462, 0.4); p.weapon = { type: 'chao', uses: 4 };`);
+    await scene('danh-choi-trai', `at(foe, 461.2, 0.2); foe.weapon = null; p.weapon = { type: 'choi', uses: 5 }; p.attack = { type: 'punch', side: -1, t: 0.17 };`);
+    console.log(JSON.stringify({ console: log, remote: [...remote] }));
     finish(0);
   }
   const play = flags.find((f) => f.startsWith('--play='))?.slice(7);

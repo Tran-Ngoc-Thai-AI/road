@@ -177,14 +177,35 @@ def rider():
         out += [A, L]
     return out
 
+def weapons():
+    """Đồ đánh nhau, gốc ở chỗ nắm tay, chĩa lên và ra trước. Phóng to so với thật để nhìn ra khi đang chạy."""
+    d, n = (0, 0.75, -0.66), (0, 0.66, 0.75)  # dọc theo món đồ và mặt trên của nó
+    at = lambda t, x=0, h=0: (x, d[1] * t + n[1] * h, d[2] * t + n[2] * h)
+    flat = lambda t, wx, h, x=0: (*at(t, x), wx, h)
+    dep = Part('Dep')
+    dep.loft([flat(-0.06, 0.05, 0.02), flat(0.06, 0.058, 0.022), flat(0.2, 0.05, 0.022), flat(0.33, 0.07, 0.022), flat(0.4, 0.055, 0.02)], 0xf0b92e, 'plastic', n=12, e=3, sub=1)
+    dep.tube([at(0.24, -0.062, 0.01), at(0.25, -0.05, 0.075), at(0.25, 0.05, 0.075), at(0.24, 0.062, 0.01)], 0.022, 0xd8641e, 'plastic', n=6, sub=2)
+    for t in (0.02, 0.1, 0.18): dep.box((0.07, 0.006, 0.03), at(t, 0, 0.024), 0xb98216, 'plastic', rot=(0.85, 0, 0), r=0)
+    choi = Part('Choi')
+    choi.tube([at(-0.16), at(0.62)], 0.018, 0xc9a04e, 'cloth', n=7)
+    for t in (0.1, 0.32): choi.disc(0.022, 0.014, at(t), 0x8f6a2a, 'cloth', axis=d, n=7)
+    choi.loft([flat(0.52, 0.03, 0.026), flat(0.64, 0.06, 0.035), flat(0.86, 0.13, 0.045), flat(1.04, 0.17, 0.04)], 0x8a5a2c, 'cloth', n=10, e=2.4, cap=False)
+    for i in range(8): choi.tube([at(0.6, (i - 3.5) * 0.012, 0.02), at(1.06 + 0.05 * (i % 3), (i - 3.5) * 0.048, 0.05 * (-1) ** i)], 0.011, 0xb98548, 'cloth', n=3)
+    choi.disc(0.05, 0.05, at(0.58), 0xc8342b, 'cloth', axis=d, n=8)
+    chao = Part('Chao')
+    chao.loft([flat(-0.06, 0.018, 0.013), flat(0.24, 0.02, 0.012)], 0x7a3c22, 'plastic', n=8)
+    c = at(0.42)
+    chao.loft([(*[a + b * h for a, b in zip(c, n)], r, r) for h, r in ((-0.03, 0.02), (-0.03, 0.14), (0.03, 0.19), (0.036, 0.18), (-0.015, 0.13), (-0.016, 0.01))], 0x3a3d44, 'chrome', n=20, cap=False)
+    return [dep, choi, chao]
+
 O = (0, 0, 0)
 w = {'Cub': wheel('Cub_Wheel', 0.042, 18, METAL), 'So': wheel('So_Wheel', 0.047, 5, 0x3a3c42), 'Con': wheel('Con_Wheel', 0.058, 5, 0xd1a036)}
 frames = {'Cub': cub(), 'So': so(), 'Con': con()}
-body, copbox = rider(), cop()
-shade([[(frames[k], O)] for k in frames] + [[(w[k], O)] for k in w] + [[(copbox, O)]], reach=0.2)
+body, copbox, arms = rider(), cop(), weapons()
+shade([[(frames[k], O)] for k in frames] + [[(w[k], O)] for k in w] + [[(copbox, O)]] + [[(p, O)] for p in arms], reach=0.2)
 T, H, N, B, *limbs = body
 shade([[(T, O)], [(H, O)], [(N, O)], [(B, O)]] + [[(p, O)] for p in limbs], reach=0.14, strength=0.6)
-export('riders.glb', [(frames[k], O) for k in frames] + [(w[k], O) for k in w] + [(copbox, O)] + [(p, O) for p in body])
+export('riders.glb', [(frames[k], O) for k in frames] + [(w[k], O) for k in w] + [(copbox, O)] + [(p, O) for p in body + arms])
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 if args:

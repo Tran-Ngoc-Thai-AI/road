@@ -31,6 +31,8 @@ export type RaceDef = {
   /** thưởng hạng 1, 2, 3 và tiền phạt khi bị bắt */
   prizes: [number, number, number]; fine: number;
   desc: string;
+  /** vũ khí phát cho đối thủ, người hung hăng nhất nhận trước */
+  weapons: WeaponType[];
   segments: Segment[];
 };
 
@@ -40,7 +42,7 @@ const R = (r: number) => 1 / r;
 export const RACES: RaceDef[] = [
   {
     id: 'cholon', name: 'Sáng Chợ Lớn', time: 'morning', halfWidth: 7, grip: 1, traffic: 22, rivalV: 106 * KMH, cops: [0.55], copV: 106 * KMH, prizes: [2_500_000, 1_500_000, 1_000_000], fine: 500_000,
-    desc: 'Đường rộng, chợ đông, nắng đẹp. Hợp để làm quen.',
+    desc: 'Đường rộng, chợ đông, nắng đẹp. Hợp để làm quen.', weapons: ['dep', 'choi'],
     segments: [
       { len: 400, curve: 0, zone: 'houses' }, { len: 250, curve: R(420), zone: 'houses' },
       { len: 350, curve: 0, zone: 'market' }, { len: 300, curve: -R(320), zone: 'houses' },
@@ -51,7 +53,7 @@ export const RACES: RaceDef[] = [
   },
   {
     id: 'binhthanh', name: 'Chiều mưa Bình Thạnh', time: 'rain', halfWidth: 6.5, grip: 0.78, traffic: 24, rivalV: 117 * KMH, cops: [0.35], copV: 118 * KMH, prizes: [4_000_000, 2_500_000, 1_500_000], fine: 1_000_000,
-    desc: 'Đường trơn, thắng sớm vào. Có cầu qua sông.',
+    desc: 'Đường trơn, thắng sớm vào. Có cầu qua sông.', weapons: ['dep', 'choi', 'chao'],
     segments: [
       { len: 350, curve: 0, zone: 'houses' }, { len: 260, curve: -R(260), zone: 'houses' },
       { len: 240, curve: R(240), zone: 'market' }, { len: 250, curve: 0, zone: 'park' },
@@ -64,7 +66,7 @@ export const RACES: RaceDef[] = [
   },
   {
     id: 'dem', name: 'Đêm Sài Gòn', time: 'night', halfWidth: 7, grip: 1, traffic: 32, rivalV: 133 * KMH, cops: [0.25, 0.65], copV: 134 * KMH, prizes: [8_000_000, 5_000_000, 3_000_000], fine: 2_000_000,
-    desc: 'Cua gắt, xe đông, hai anh cảnh sát thức khuya.',
+    desc: 'Cua gắt, xe đông, hai anh cảnh sát thức khuya.', weapons: ['chao', 'choi', 'dep', 'chao'],
     segments: [
       { len: 350, curve: 0, zone: 'tower' }, { len: 220, curve: R(170), zone: 'tower' },
       { len: 260, curve: 0, zone: 'houses' }, { len: 220, curve: -R(150), zone: 'houses' },
@@ -121,5 +123,15 @@ export const ATTACKS: Record<AttackType, { reach: number; damage: number; cooldo
   punch: { reach: 1.9, damage: 20, cooldown: 0.45, push: 2 },
   kick: { reach: 2.3, damage: 12, cooldown: 0.95, push: 8 },
 };
+
+export type WeaponType = 'dep' | 'choi' | 'chao';
+/** như ATTACKS, thêm số cú trúng trước khi gãy */
+export const WEAPONS: Record<WeaponType, { name: string; reach: number; damage: number; cooldown: number; push: number; uses: number }> = {
+  dep: { name: 'Dép tổ ong', reach: 1.9, damage: 26, cooldown: 0.4, push: 2.5, uses: 8 },
+  choi: { name: 'Chổi chà', reach: 2.9, damage: 26, cooldown: 0.7, push: 4, uses: 6 },
+  chao: { name: 'Chảo', reach: 1.9, damage: 45, cooldown: 0.95, push: 6, uses: 4 },
+};
+/** đối thủ giơ vũ khí bao lâu (giây) trước khi đánh, để người chơi kịp né hoặc giật */
+export const WINDUP = 0.5;
 export const ATTACK_REACH_S = 2.4;
 export const MAX_STAMINA = 100;

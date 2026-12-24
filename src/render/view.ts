@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType } from '../data';
+import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType, WINDUP } from '../data';
 import type { RaceState, Rider } from '../sim/race';
 import { MODEL, SHADOW_ONLY, textures } from './assets';
 import { additive, buildCity, buildSkyline, CHUNK, THEMES } from './city';
@@ -42,6 +42,8 @@ export class RaceView {
   private rain?: THREE.LineSegments;
   private beacons: THREE.Mesh[] = [];
   private camX = 0;
+  /** tay người chơi đang cầm vũ khí, theo cú đánh gần nhất */
+  private hand = 1;
   private shake = 0;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -146,11 +148,15 @@ export class RaceView {
     model.root.position.set(p.x, p.y + curb, p.z);
     model.root.rotation.set(Math.atan(p.grade), -p.heading, 0, 'YXZ');
     model.roll(s);
+    if (r === this.st.player && r.attack) this.hand = r.attack.side;
+    const side = r === this.st.player ? this.hand : r.attack?.side ?? (Math.sign(this.st.player.x - r.x) || 1);
+    model.hold(r.weapon?.type, side);
     model.setFar(rel > this.near && r.down <= 0, r.down > 0);
     if (r.down > 0) model.poseFall(1 - r.down / FALL_TIME, r.thrown);
     else {
       model.poseRide(THREE.MathUtils.clamp(-r.vx * 0.055 - p.curve * r.v * r.v * 0.02, -0.6, 0.6), Math.sin(this.st.time * 38) * 0.012 * Math.min(1, r.v / 10));
       if (r.kicked > 0) model.root.rotation.z += Math.sin(this.st.time * 45) * 0.25;
+      if (r.windup > 0) model.poseWindup(side, 1 - r.windup / WINDUP);
       if (r.attack) model.poseAttack(r.attack.type, r.attack.side, r.attack.t);
       // nhấp nháy khi đang được miễn va chạm
       model.root.visible = r.safe <= 0 || Math.floor(this.st.time * 12) % 2 === 0;
@@ -176,7 +182,7 @@ export class RaceView {
       shadow(vs, vx, d.wid, d.len);
     }
     for (const h of st.hazards) {
-      if (h.s < r.s - 20 || h.s > r.s + 330) continue;
+      if (h.s < r.s - 20 || h.s > r.s + (this.near < 32 && Math.abs(h.x) > track.halfWidth ? 110 : 330)) continue; // mức Thấp: sạp trên vỉa hè ở xa không vẽ, để giữ số tam giác
       this.put(this.hazards[h.type], h.s - r.s, this.matrix(h.s, h.x, false, Math.abs(h.x) > track.halfWidth ? 0.12 : 0));
     }
     for (const im of lods.flatMap((l) => [l.near, l.far, l.shade])) {
@@ -244,6 +250,7 @@ export class RaceView {
       }
     });
     if (this.scene.background instanceof THREE.CanvasTexture) this.scene.background.dispose();
+    this.models.forEach(({ model }) => model.dispose());
     this.env.dispose();
     this.sun.dispose();
   }
