@@ -50,6 +50,7 @@ export class RaceSound {
   private stopAll: (() => void) | undefined;
   private engine?: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode };
   private wind?: GainNode;
+  private jet?: GainNode;
   private siren?: { o: OscillatorNode; g: GainNode };
   private nextHorn = 0;
 
@@ -71,6 +72,7 @@ export class RaceSound {
     a.connect(f); b.connect(f);
     this.engine = { a, b, g, f };
     this.wind = hiss(700, 0);
+    this.jet = hiss(1700, 0);
     if (st.def.time === 'rain') hiss(3500, 0.09);
     const so = osc('triangle', 700), sg = gain(0, out);
     so.connect(sg);
@@ -82,13 +84,14 @@ export class RaceSound {
     if (!ctx || !this.engine) return;
     const { player: p, cops, vehicles, time } = this.st, t = ctx.currentTime, k = p.v / p.bike.vmax;
     // bốn số: trong mỗi số tiếng máy cao dần rồi tụt xuống
-    const gear = Math.min(3, Math.floor(k * 4)), rev = p.down > 0 ? 0.1 : 0.35 + (k * 4 - gear) * 0.45 + gear * 0.06;
+    const gear = Math.min(3, Math.floor(k * 4)), rev = p.down > 0 ? 0.1 : (p.boosting ? 0.6 : 0.35) + (k * 4 - gear) * 0.45 + gear * 0.06;
     const base = 45 + rev * 110;
     this.engine.a.frequency.setTargetAtTime(base, t, 0.04);
     this.engine.b.frequency.setTargetAtTime(base / 2, t, 0.04);
     this.engine.f.frequency.setTargetAtTime(300 + rev * 1500, t, 0.05);
     this.engine.g.gain.setTargetAtTime(p.down > 0 ? 0.03 : 0.1 + k * 0.05, t, 0.05);
     this.wind!.gain.setTargetAtTime(k * k * 0.14, t, 0.1);
+    this.jet!.gain.setTargetAtTime(p.boosting ? 0.3 : 0, t, 0.06);
 
     const near = Math.min(...cops.filter((c) => c.phase === 'chase').map((c) => Math.abs(c.rider.s - p.s)), 999);
     this.siren!.g.gain.setTargetAtTime(near < 200 ? 0.14 / (1 + near / 25) : 0, t, 0.1);
@@ -112,7 +115,18 @@ export class RaceSound {
     const v = mine ? 1 : 0.5;
     switch (e.type) {
       case 'crash': burst(2600, 0.7, 0.7 * v); tone('triangle', 170, 40, 0.4, 0.5 * v); for (const d of [0.12, 0.27, 0.45]) tone('square', 900 - d * 900, 300, 0.07, 0.07 * v, d); break;
-      case 'hit': tone('sine', 190, 55, 0.16, 0.6 * v); burst(1400, 0.09, 0.4 * v); break;
+      case 'hit':
+        if (e.weapon === 'chao') { // keng
+          for (const [f, vol] of [[523, 0.3], [1187, 0.2], [2093, 0.12]]) tone('triangle', f, f * 0.985, 0.7, vol * v);
+          tone('sine', 150, 50, 0.2, 0.6 * v);
+        } else if (e.weapon === 'choi') { burst(2400, 0.2, 0.55 * v, 'bandpass'); tone('sine', 140, 50, 0.18, 0.55 * v); }
+        else if (e.weapon === 'dep') { burst(5200, 0.07, 0.6 * v, 'highpass'); burst(1800, 0.1, 0.5 * v); tone('sine', 320, 110, 0.09, 0.45 * v); } // bép
+        else { tone('sine', 190, 55, 0.16, 0.6 * v); burst(1400, 0.09, 0.4 * v); }
+        break;
+      case 'windup': tone('triangle', 330, 660, 0.3, 0.14 * v); break;
+      case 'steal': tone('square', 660, 660, 0.07, 0.08); tone('square', 990, 990, 0.12, 0.08, 0.08); break;
+      case 'break': burst(3200, 0.12, 0.4 * v); tone('square', 240, 90, 0.12, 0.12 * v); break;
+      case 'near': burst(1500, 0.32, 0.4, 'bandpass'); break;
       case 'swing': burst(1900, 0.14, 0.14 * v, 'bandpass'); break;
       case 'brush': burst(4200, 0.08, 0.12 * v, 'highpass'); break;
       case 'pothole': tone('sine', 110, 45, 0.18, 0.5 * v); break;

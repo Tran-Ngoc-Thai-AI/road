@@ -3,6 +3,7 @@
 // --parts: liệt kê các lưới nhiều tam giác nhất trong từng cảnh.
 // --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps. --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
 // --play=<chặng> [--stop]: máy tự lái trọn chặng ở tốc độ nhanh tới bảng kết quả, chụp lúc ngã, lúc cảnh sát đuổi và lúc xong. --stop: dừng xe khi cảnh sát bám theo để bị bắt (dẹp hết xe cộ, kẻo bị tông nát xe trước).
+// --calm: giả lập máy bật giảm chuyển động.
 // --fight: dựng tay cảnh đánh nhau (đối thủ giơ vũ khí, đang cầm, đánh trúng) rồi chụp.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -57,6 +58,7 @@ try {
   };
   await send('Runtime.enable'); await send('Network.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', phone ? { width: 844, height: 390, deviceScaleFactor: 3, mobile: true } : { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  if (flags.includes('--calm')) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   if (phone) { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setCPUThrottlingRate', { rate: 4 }); }
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('quai-xe-sai-gon', JSON.stringify({ unlocked: 3, muted: true, quality: '${quality}' }))` });
   await send('Page.navigate', { url: 'http://localhost:5199/' });
@@ -113,6 +115,24 @@ try {
     await scene('cam-chao', `at(foe, 462, 0.4); p.weapon = { type: 'chao', uses: 4 };`);
     await scene('danh-choi-trai', `at(foe, 461.2, 0.2); foe.weapon = null; p.weapon = { type: 'choi', uses: 5 }; p.attack = { type: 'punch', side: -1, t: 0.17 };`);
     await scene('lach-sat', `at(foe, 470, 5); p.boost = 0.75; p.weapon = { type: 'dep', uses: 7 }; st.vehicles = [{ type: 'bus', s: 462, ps: 462, x: 4.1, px: 4.1, v: 10, cruise: 10, lane: 4.1, tint: 0.3 }];`);
+    // đánh thật bằng phím J, dừng thời gian ngay sau cú trúng để chụp tia lửa; stall là thời gian ván chơi đứng yên sau cú trúng
+    const stall = {};
+    for (const type of ['', 'dep', 'choi', 'chao']) {
+      await scene('tam', `at(foe, 460.8, 3.4); foe.weapon = null; foe.aggression = 0; st.rivals.forEach((r) => { if (r !== foe) r.s = r.ps = 100; }); p.weapon = ${type ? `{ type: '${type}', uses: 3 }` : 'null'}; p.cooldown = 0;`);
+      stall[type || 'tay'] = await run(`new Promise((done) => {
+        const st = __game.st, foe = st.rivals.find((r) => r.name === 'Hai Cà Khịa'), full = foe.stamina; let hitAt = 0, frozen = 0, seen = 0;
+        __game.speed = 1; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ' }));
+        const tick = (t) => {
+          if (!hitAt && foe.stamina < full - 5) { hitAt = t; seen = st.time; dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyJ' })); }
+          else if (hitAt && st.time > seen + 0.001 && !frozen) frozen = Math.round(t - hitAt);
+          if (hitAt && st.time > seen + 0.07) { __game.speed = 0; return done(frozen); }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })`);
+      await sleep(120);
+      writeFileSync(join(out, `trung-${type || 'tay'}${phone ? '-phone' : ''}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).result.data, 'base64'));
+    }
     // bấm phím thật: Vọt trên đường trống, rồi về đích để xem bảng kết quả có thưởng
     await run(`(() => { const p = __game.st.player; __game.st.vehicles = []; __game.st.rivals.forEach((r) => { r.s = r.ps = 100; }); p.v = 20; p.boost = 1; p.weapon = null; __game.speed = 1; for (const code of ['KeyW', 'KeyL']) dispatchEvent(new KeyboardEvent('keydown', { code })); })()`);
     await sleep(2500);
@@ -121,7 +141,7 @@ try {
     await run(`(() => { const st = __game.st, p = st.player; st.vehicles = []; st.cops = []; st.bonus = 240000; p.s = p.ps = st.track.finish - 20; })()`);
     await sleep(4500);
     writeFileSync(join(out, `ket-qua${phone ? '-phone' : ''}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).result.data, 'base64'));
-    console.log(JSON.stringify({ boosted, result: await run(`document.querySelector('.screen.result')?.innerText`), save: await run(`localStorage.getItem('quai-xe-sai-gon')`), console: log, remote: [...remote] }));
+    console.log(JSON.stringify({ stall, rush: await run(`getComputedStyle(document.querySelector('.rush')).display`), boosted, result: await run(`document.querySelector('.screen.result')?.innerText`), save: await run(`localStorage.getItem('quai-xe-sai-gon')`), console: log, remote: [...remote] }));
     finish(0);
   }
   const play = flags.find((f) => f.startsWith('--play='))?.slice(7);

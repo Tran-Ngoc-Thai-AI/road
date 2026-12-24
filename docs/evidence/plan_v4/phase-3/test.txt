@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 D:/uit/code/road
+
+
+ Test Files  20 passed (20)
+      Tests  103 passed (103)
+   Start at  09:06:41
+   Duration  37.60s (tests 98%, transform 1%, import 1%)
+

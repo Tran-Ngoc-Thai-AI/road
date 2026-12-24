@@ -21,6 +21,8 @@ canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
 .stamina { background: var(--vang); }
 .health { background: #5fd08a; }
 .boost { background: #ff7a2a; }
+/* vệt tốc độ ở rìa màn hình khi Vọt, chừa trống phần đường ở giữa */
+.rush { inset: 0; opacity: 0; transition: opacity .2s; background: repeating-conic-gradient(from 0deg at 50% 52%, #fff0 0deg 5deg, #fff7 5.6deg 6deg, #fff0 6.6deg 11deg, #fff5 11.3deg 11.6deg, #fff0 12deg 17deg); -webkit-mask: radial-gradient(ellipse at 50% 52%, #0000 58%, #000 96%); mask: radial-gradient(ellipse at 50% 52%, #0000 58%, #000 96%); }
 .praise { top: 40%; left: 0; right: 0; text-align: center; font-size: clamp(18px, 2.4vw, 28px); font-weight: 900; font-style: italic; }
 .foe { top: 52px; left: 50%; width: 260px; margin-left: -130px; text-align: center; transition: opacity .15s; opacity: 0; }
 .speed { right: 24px; bottom: 12px; font-size: 18px; }
@@ -30,7 +32,7 @@ canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
 .cop span { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 6px 16px; border-radius: 4px; background: #0b1738d9; font-size: 18px; white-space: nowrap; }
 .cop::before { content: ''; position: absolute; inset: 0; animation: siren .8s steps(1) infinite; }
 @keyframes siren { 0% { box-shadow: inset 60px 0 70px -50px #ff2030; } 50% { box-shadow: inset -60px 0 70px -50px #2a6bff; } }
-@media (prefers-reduced-motion: reduce) { .cop::before { animation: none; box-shadow: inset 0 -40px 60px -40px #2a6bff; } }
+@media (prefers-reduced-motion: reduce) { .cop::before { animation: none; box-shadow: inset 0 -40px 60px -40px #2a6bff; } .rush { display: none; } }
 
 .screen { position: absolute; inset: 0; overflow: auto; pointer-events: auto; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: max(26px, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left)); background: linear-gradient(#1d1a26d9, #1d1a2699 45%, #1d1a26e6); }
 .screen header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }

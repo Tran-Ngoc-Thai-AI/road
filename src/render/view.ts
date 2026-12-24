@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FALL_TIME, type HazardType, HAZARDS, KMH, RIVALS, VEHICLES, type VehicleType, WINDUP } from '../data';
-import type { RaceState, Rider } from '../sim/race';
+import type { RaceEvent, RaceState, Rider } from '../sim/race';
 import { MODEL, SHADOW_ONLY, textures } from './assets';
 import { additive, buildCity, buildSkyline, CHUNK, THEMES } from './city';
 import { Effects } from './effects';
@@ -37,7 +37,8 @@ export class RaceView {
   private effects: Effects;
   private props: Props;
   private trims: THREE.Mesh[];
-  private stamina: number;
+  /** 0 đến 1: góc nhìn đã mở rộng bao nhiêu vì Vọt */
+  private rush = 0;
   private beam?: THREE.SpotLight;
   private rain?: THREE.LineSegments;
   private beacons: THREE.Mesh[] = [];
@@ -56,7 +57,7 @@ export class RaceView {
   private sun: THREE.DirectionalLight;
   private sunAxes: THREE.Vector3[];
 
-  constructor(private st: RaceState, renderer: THREE.WebGLRenderer, high: boolean) {
+  constructor(private st: RaceState, renderer: THREE.WebGLRenderer, high: boolean, private calm = false) {
     const theme = THEMES[st.def.time];
     this.near = high ? 32 : 8;
     SHADOW_ONLY.visible = high;
@@ -79,7 +80,6 @@ export class RaceView {
     this.skyline = buildSkyline(st.def);
     this.walkers = new Walkers(st, this.near);
     this.effects = new Effects(st, blob());
-    this.stamina = st.player.stamina;
     const city = buildCity(st.def, st.track);
     this.props = city.props;
     this.trims = city.trims;
@@ -163,6 +163,14 @@ export class RaceView {
     }
   }
 
+  /** Tia lửa và rung camera cho cú đánh có người chơi tham gia. */
+  event(e: RaceEvent) {
+    if (e.type !== 'hit') return;
+    this.effects.hit(e);
+    if (e.rider === this.st.player) this.shake = Math.max(this.shake, 0.16);
+    else if (e.by === this.st.player) this.shake = Math.max(this.shake, e.weapon === 'chao' ? 0.18 : 0.09);
+  }
+
   update(alpha: number) {
     const { st, camera } = this, { track, player: r } = st;
     const lods = [...Object.values(this.fleet), ...Object.values(this.hazards)];
@@ -205,14 +213,14 @@ export class RaceView {
 
     const s = lerp(r.ps, r.s, alpha), x = lerp(r.px, r.x, alpha);
     this.camX = lerp(this.camX, x, 0.12);
-    this.shake = Math.max(r.down > FALL_TIME - 0.4 ? 0.3 : r.stamina < this.stamina ? 0.16 : 0, this.shake * 0.9);
-    this.stamina = r.stamina;
+    this.shake = this.calm ? 0 : Math.max(r.down > FALL_TIME - 0.4 ? 0.3 : 0, this.shake * 0.9);
+    this.rush = this.calm ? 0 : lerp(this.rush, r.boosting ? 1 : 0, 0.08);
     const jolt = () => (Math.random() - 0.5) * this.shake;
     const c = track.world(s - 5.2, this.camX * 0.92), look = track.world(s + 14, this.camX * 0.75);
     camera.position.set(c.x + jolt(), c.y + 2.6 + jolt(), c.z);
     camera.lookAt(look.x, look.y + 0.9, look.z);
     camera.rotateZ(-r.vx * 0.004);
-    camera.fov = 62 + 20 * Math.min(1, r.v / (150 * KMH));
+    camera.fov = 62 + 20 * Math.min(1, r.v / (150 * KMH)) + 9 * this.rush;
     camera.updateProjectionMatrix();
 
     this.skyline.position.set(c.x, c.y, c.z);

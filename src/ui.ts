@@ -17,6 +17,7 @@ export class Hud {
   constructor(st: RaceState, onPause: () => void) {
     this.el.className = 'hud';
     this.el.innerHTML = `
+      <div class="rush" data-k="rush"></div>
       <div class="place"><b data-k="place"></b><span>/${st.rivals.length + 1}</span></div>
       <div class="route"><i class="me" data-k="me"></i>${st.rivals.map((_, i) => `<i data-k="r${i}"></i>`).join('')}</div>
       <div class="bars">
@@ -68,6 +69,7 @@ export class Hud {
     this.set('stamina', pct(p.stamina / MAX_STAMINA), 'width');
     this.set('health', pct(p.health / p.bike.durability), 'width');
     this.set('boost', pct(p.boost), 'width');
+    this.set('rush', p.boosting ? '1' : '0', 'opacity');
     this.set('me', along(p.s), 'left');
     st.rivals.forEach((r, i) => this.set(`r${i}`, along(r.s), 'left'));
     const foe = p.down > 0 ? null : targetOf(st, p, 4);

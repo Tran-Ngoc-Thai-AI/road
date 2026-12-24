@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FALL_TIME } from '../data';
-import type { RaceState } from '../sim/race';
+import type { RaceEvent, RaceState } from '../sim/race';
 
 type Burst = { at: THREE.Vector3; spread: number; vel: THREE.Vector3; jitter: number; life: number; color: [number, number, number]; alpha: number };
 
@@ -73,6 +73,16 @@ export class Effects {
     this.group.add(this.soft.points, this.sparks.points);
   }
 
+  /** Chỗ vừa trúng đòn: chảo tóe lửa, chổi văng cọng, dép và tay không tóe bụi sáng. */
+  hit({ rider: r, by, weapon }: RaceEvent) {
+    const side = Math.sign((by?.x ?? r.x) - r.x), p = this.st.track.world(r.s - 0.1, r.x + side * 0.25), v = r.v * 0.8;
+    this.at.set(p.x, p.y + 1.3, p.z);
+    this.vel.set(Math.sin(p.heading) * v, 1.2, -Math.cos(p.heading) * v);
+    const color: [number, number, number] = weapon === 'chao' ? [4, 2.4, 0.8] : weapon === 'choi' ? [0.75, 0.5, 0.22] : weapon === 'dep' ? [2.6, 1.7, 0.3] : [2.2, 2.2, 2];
+    this.sparks.emit(weapon === 'chao' ? 60 : 32, { at: this.at, spread: 0.12, vel: this.vel, jitter: 4, life: 0.45, color, alpha: 1 });
+    this.soft.emit(6, { at: this.at, spread: 0.1, vel: this.vel, jitter: 1.2, life: 0.25, color: [1, 0.95, 0.8], alpha: 0.35 });
+  }
+
   update() {
     const { st } = this, dt = Math.min(0.1, st.time - this.time), wet = st.def.time === 'rain';
     this.time = st.time;
@@ -91,7 +101,13 @@ export class Effects {
       } else if (r.down === 0 && r.v > 1) {
         this.at.set(back.x, back.y + 0.3, back.z);
         if (wet && r.v > 8) this.soft.emit(many(55), { at: this.at.setY(back.y + 0.1), spread: 0.16, vel: drift(0.55, 1), jitter: 0.8, life: 0.4, color: [0.75, 0.82, 0.88], alpha: 0.12 });
-        else this.soft.emit(many(7), { at: this.at, spread: 0.05, vel: drift(0.6, 0.3), jitter: 0.25, life: 0.5, color: [0.45, 0.45, 0.47], alpha: 0.13 });
+        else if (!r.boosting) this.soft.emit(many(7), { at: this.at, spread: 0.05, vel: drift(0.6, 0.3), jitter: 0.25, life: 0.5, color: [0.45, 0.45, 0.47], alpha: 0.13 });
+        // lửa ống xả khi Vọt, trôi gần bằng xe để nằm sát đuôi
+        if (r.boosting) {
+          this.at.set(back.x, back.y + 0.42, back.z);
+          this.sparks.emit(many(170), { at: this.at, spread: 0.05, vel: drift(0.88, 0.1), jitter: 0.7, life: 0.22, color: [4, 1.6, 0.35], alpha: 1 });
+          this.soft.emit(many(50), { at: this.at, spread: 0.03, vel: drift(0.9, 0.1), jitter: 0.3, life: 0.16, color: [1, 0.5, 0.12], alpha: 0.55 });
+        }
       }
     }
     if (wet) for (const v of st.vehicles) {

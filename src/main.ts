@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BIKES, DT, RACES, WEAPONS } from './data';
 import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
+import { Clock, freezeOf } from './feel';
 import { bindKeyboard, controls } from './input';
 import { loadAssets } from './render/assets';
 import { bikePhotos } from './render/photo';
@@ -14,6 +15,9 @@ import { hideScreen, homeHtml, Hud, loadErrorHtml, loadingHtml, pauseHtml, resul
 
 const touch = matchMedia('(pointer: coarse)');
 const portrait = matchMedia('(pointer: coarse) and (orientation: portrait)');
+
+/** người dùng bật giảm chuyển động: không khựng hình, không rung, không vệt tốc độ */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let save = loadSave();
 /** Đổi mức đồ họa thì tải lại trang, vì bộ đệm HDR chỉ chọn được lúc tạo renderer. */
@@ -33,6 +37,7 @@ let hud: Hud | undefined;
 let sound: RaceSound | undefined;
 /** thời gian đã trôi từ lúc chặng kết thúc, để xem nốt cảnh trước khi hiện bảng kết quả */
 let after = 0;
+const clock = new Clock();
 
 /** Máy chạy dưới khoảng 45 fps thì giảm độ phân giải dần, thấp nhất còn một nửa. */
 let quality = 1, slowFrames = 0, frames = 0;
@@ -58,8 +63,9 @@ function load(index: number, seed: number) {
   hud = undefined;
   sound = undefined;
   st = createRace(RACES[index], BIKES.find((b) => b.id === save.bike)!, seed);
-  view = new RaceView(st, renderer, high);
+  view = new RaceView(st, renderer, high, calm);
   after = 0;
+  clock.reset();
   resize();
   Object.assign(dev, { st });
 }
@@ -137,6 +143,8 @@ function step() {
   if (st.time < 0 && Math.ceil(-st.time) !== count) sound!.countdown();
   for (const e of st.events) {
     sound!.event(e);
+    view!.event(e);
+    if (!calm) clock.freeze(freezeOf(e, st.player));
     if (e.type === 'go') hud!.toast('Chạy!');
     else if (e.type === 'siren') hud!.toast('Cảnh sát!');
     else if (e.type === 'escaped') hud!.toast('Cắt đuôi!');
@@ -172,16 +180,13 @@ function shot(index: number, seconds: number, fall = 0, seed = 11) {
 const dev = { st: undefined as RaceState | undefined, renderer, bot: false, speed: 1, shot };
 if (import.meta.env.DEV) Object.assign(window, { __game: dev });
 
-let last = 0, acc = 0;
+let last = 0, alpha = 0;
 function frame(now: number) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   watchSpeed(dt);
-  if (mode !== 'paused') {
-    acc += dt * dev.speed;
-    while (acc >= DT) { step(); acc -= DT; }
-  }
-  view!.update(acc / DT);
+  if (mode !== 'paused') alpha = clock.advance(dt * dev.speed, step);
+  view!.update(alpha);
   renderer.render(view!.scene, view!.camera);
   hud?.update(st);
   if (mode !== 'paused') sound?.update();
