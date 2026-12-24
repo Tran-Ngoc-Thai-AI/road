@@ -21,6 +21,11 @@ type Lod = { near: THREE.InstancedMesh; far: THREE.InstancedMesh; shade: THREE.I
 /** độ sáng đèn xe */
 const LAMPS = { morning: 0.7, rain: 1.6, night: 2.4 };
 
+/** Máy quay lệch ngang bao nhiêu (m). Không theo xe lên vỉa hè, vì ở đó có dù, cột điện và cây che kín màn hình. */
+export function cameraX(x: number, halfWidth: number) {
+  return THREE.MathUtils.clamp(x * 0.92, 0.3 - halfWidth, halfWidth - 0.3);
+}
+
 /** Dựng cảnh cho một chặng và vẽ trạng thái mô phỏng. */
 export class RaceView {
   readonly scene = new THREE.Scene();
@@ -216,7 +221,7 @@ export class RaceView {
     this.shake = this.calm ? 0 : Math.max(r.down > FALL_TIME - 0.4 ? 0.3 : 0, this.shake * 0.9);
     this.rush = this.calm ? 0 : lerp(this.rush, r.boosting ? 1 : 0, 0.08);
     const jolt = () => (Math.random() - 0.5) * this.shake;
-    const c = track.world(s - 5.2, this.camX * 0.92), look = track.world(s + 14, this.camX * 0.75);
+    const c = track.world(s - 5.2, cameraX(this.camX, track.halfWidth)), look = track.world(s + 14, this.camX * 0.75);
     camera.position.set(c.x + jolt(), c.y + 2.6 + jolt(), c.z);
     camera.lookAt(look.x, look.y + 0.9, look.z);
     camera.rotateZ(-r.vx * 0.004);

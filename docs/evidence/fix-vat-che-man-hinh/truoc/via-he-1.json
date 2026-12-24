@@ -1,0 +1,24 @@
+{
+ "curb": [
+  {
+   "race": 1,
+   "side": -1,
+   "spots": 232,
+   "over25": 121,
+   "worstPercent": 91,
+   "worstAt": 3435,
+   "bikeHidden": 83
+  },
+  {
+   "race": 1,
+   "side": 1,
+   "spots": 232,
+   "over25": 112,
+   "worstPercent": 91,
+   "worstAt": 851,
+   "bikeHidden": 82
+  }
+ ],
+ "console": [],
+ "remote": []
+}

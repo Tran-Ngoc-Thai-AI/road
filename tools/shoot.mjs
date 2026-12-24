@@ -4,6 +4,7 @@
 // --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps (--only=1 để đo riêng một chặng). --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
 // --play=<chặng> [--stop]: máy tự lái trọn chặng ở tốc độ nhanh tới bảng kết quả, chụp lúc ngã, lúc cảnh sát đuổi và lúc xong. --stop: dừng xe khi cảnh sát bám theo để bị bắt (dẹp hết xe cộ, kẻo bị tông nát xe trước).
 // --touch (kèm --phone): lái bằng cử chỉ hai ngón trên lượt đầu của người mới.
+// --curb: rê xe dọc sát tường hai bên vỉa hè cả 3 chặng, đo phần màn hình bị vật cách máy quay dưới 3 m che, chụp chỗ tệ nhất.
 // --calm: giả lập máy bật giảm chuyển động.
 // --fight: dựng tay cảnh đánh nhau (đối thủ giơ vũ khí, đang cầm, đánh trúng) rồi chụp.
 import { spawn, spawnSync } from 'node:child_process';
@@ -103,6 +104,42 @@ try {
     const report = JSON.stringify({ quality, phone, live, console: log, remote: [...remote] }, null, 1);
     writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}${only ? `-${only}` : ''}.json`), report);
     console.log(report);
+    finish(0);
+  }
+  if (flags.includes('--curb')) {
+    const curb = [];
+    await send('Emulation.setCPUThrottlingRate', { rate: 1 }); // đo hình học, không đo tốc độ
+    for (const race of only ?? [0, 1, 2]) for (const side of [-1, 1]) {
+      const row = await run(`(async () => {
+        const { Raycaster, Vector2, Vector3 } = await import('/node_modules/.vite/deps/three.js'), g = __game, r = g.renderer, ratio = r.getPixelRatio(), ray = new Raycaster(), frame = () => new Promise(requestAnimationFrame);
+        g.shot(${race}, 1); g.speed = 0;
+        const st = g.st, p = st.player; st.rivals.forEach((x) => { x.s = x.ps = 1e5; }); st.vehicles = []; r.setPixelRatio(0.3);
+        let scene, camera; const own = r.render; r.render = function (s, c) { if (c.isPerspectiveCamera) { scene = s; camera = c; } return own.call(r, s, c); };
+        const put = (s) => { p.s = p.ps = s; p.x = p.px = ${side} * (st.track.halfWidth + 3.1); p.v = 15; p.down = 0; p.vx = 0; };
+        for (let i = 0; i < 60; i++) { put(120); await frame(); }
+        const cover = [], ndc = new Vector2(), head = new Vector3(); let hidden = 0;
+        for (let s = 120; s < st.track.finish; s += 17) {
+          put(s); await frame(); await frame();
+          camera.updateMatrixWorld();
+          const solid = []; scene.traverse((o) => { if (o.isMesh && o.visible && o.material.colorWrite !== false && !o.material.transparent && !(o.isInstancedMesh && !o.count)) { if (o.isInstancedMesh) o.boundingSphere = null; solid.push(o); } });
+          let n = 0; ray.near = 0; ray.far = 3;
+          for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { ray.setFromCamera(ndc.set(-0.9 + i * 0.3, -0.8 + j * 0.4), camera); if (ray.intersectObjects(solid, false).length) n++; }
+          cover.push([Math.round((n / 35) * 100), s]);
+          const w = st.track.world(s, p.x); head.set(w.x, w.y + 1.3, w.z); const d = head.distanceTo(camera.position);
+          ray.set(camera.position, head.sub(camera.position).normalize()); ray.far = d - 1.2; if (ray.intersectObjects(solid, false).length) hidden++;
+        }
+        const worst = cover.reduce((a, b) => (b[0] > a[0] ? b : a));
+        r.setPixelRatio(ratio);
+        for (let i = 0; i < 60; i++) { put(worst[1]); await frame(); }
+        r.render = own;
+        return { race: ${race}, side: ${side}, spots: cover.length, over25: cover.filter(([c]) => c >= 25).length, worstPercent: worst[0], worstAt: worst[1], bikeHidden: hidden };
+      })()`);
+      const { result } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+      writeFileSync(join(out, `via-he-${race}${side > 0 ? '-phai' : '-trai'}.jpg`), Buffer.from(result.data, 'base64'));
+      curb.push(row); console.log(JSON.stringify(row));
+    }
+    writeFileSync(join(out, `via-he${only ? `-${only}` : ''}.json`), JSON.stringify({ curb, console: log, remote: [...remote] }, null, 1));
+    console.log(log.join('; '));
     finish(0);
   }
   if (flags.includes('--touch')) {
