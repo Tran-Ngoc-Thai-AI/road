@@ -24,6 +24,12 @@ test('ngón tay trượt sang nút khác thì đổi lệnh', () => {
   expect(c.read()).toMatchObject({ steer: 1, punch: true });
 });
 
+test('phím L là Vọt, giữ cùng ga được', () => {
+  const c = new Controls();
+  c.press('KeyW', 'gas'); c.press('KeyL', 'boost');
+  expect(c.read()).toMatchObject({ gas: true, boost: true });
+});
+
 test('mất focus thì thả hết', () => {
   const c = new Controls();
   c.press('KeyW', 'gas'); c.press('KeyA', 'left');

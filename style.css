@@ -20,6 +20,8 @@ canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
 .bar i { display: block; height: 100%; width: 100%; }
 .stamina { background: var(--vang); }
 .health { background: #5fd08a; }
+.boost { background: #ff7a2a; }
+.praise { top: 40%; left: 0; right: 0; text-align: center; font-size: clamp(18px, 2.4vw, 28px); font-weight: 900; font-style: italic; }
 .foe { top: 52px; left: 50%; width: 260px; margin-left: -130px; text-align: center; transition: opacity .15s; opacity: 0; }
 .speed { right: 24px; bottom: 12px; font-size: 18px; }
 .speed b { font-size: 58px; line-height: 1; font-style: italic; margin-right: 6px; font-variant-numeric: tabular-nums; }

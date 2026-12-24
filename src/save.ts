@@ -43,21 +43,23 @@ export function storeSave(s: Save): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
 }
 
-export type Outcome = { save: Save; change: number; unlockedNew: boolean };
+/** change gồm cả bonus */
+export type Outcome = { save: Save; change: number; bonus: number; unlockedNew: boolean };
 
-export function settle(save: Save, raceIndex: number, result: NonNullable<RaceState['result']>): Outcome {
+export function settle(save: Save, raceIndex: number, result: NonNullable<RaceState['result']>, bonus = 0): Outcome {
   const race = RACES[raceIndex], next = structuredClone(save);
   let change = 0;
   if (result.kind === 'finish') {
-    change = race.prizes[result.place - 1] ?? 0;
+    change = (race.prizes[result.place - 1] ?? 0) + bonus;
     next.best[race.id] = Math.min(result.place, save.best[race.id] ?? Infinity);
     if (result.place <= 3) next.unlocked = Math.max(save.unlocked, Math.min(RACES.length, raceIndex + 2));
   } else {
+    bonus = 0;
     const cost = result.kind === 'busted' ? race.fine : REPAIR_COST;
     change = -Math.min(cost, save.money); // không bao giờ nợ
   }
   next.money += change;
-  return { save: next, change, unlockedNew: next.unlocked > save.unlocked };
+  return { save: next, change, bonus, unlockedNew: next.unlocked > save.unlocked };
 }
 
 /** Mua xe rồi leo lên luôn. Trả về null khi không mua được. */

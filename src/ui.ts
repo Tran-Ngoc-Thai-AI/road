@@ -12,6 +12,7 @@ export class Hud {
   private el = document.createElement('div');
   private cache = new Map<string, string>();
   private toastUntil = 0;
+  private praiseUntil = 0;
 
   constructor(st: RaceState, onPause: () => void) {
     this.el.className = 'hud';
@@ -21,6 +22,7 @@ export class Hud {
       <div class="bars">
         <label>Sức <span class="bar"><i class="stamina" data-k="stamina"></i></span></label>
         <label>Xe <span class="bar"><i class="health" data-k="health"></i></span></label>
+        <label>Vọt <span class="bar"><i class="boost" data-k="boost"></i></span></label>
         <div class="arm" data-k="armBox"><b data-k="arm"></b></div>
       </div>
       <div class="foe" data-k="foeBox"><span data-k="foe"></span><span class="bar"><i class="stamina" data-k="foeBar"></i></span></div>
@@ -29,8 +31,9 @@ export class Hud {
       <button class="pause-btn" data-k="pause" aria-label="Tạm dừng"><i></i><i></i></button>
       <div class="pad">
         <div><button data-touch="left" aria-label="Lái trái">◀</button><button data-touch="right" aria-label="Lái phải">▶</button></div>
-        <div><button data-touch="brake">Thắng</button><button data-touch="punch">Đấm</button><button data-touch="kick">Đá</button></div>
+        <div><button data-touch="boost">Vọt</button><button data-touch="brake">Thắng</button><button data-touch="punch">Đấm</button><button data-touch="kick">Đá</button></div>
       </div>
+      <div class="praise" data-k="praise"></div>
       <div class="big" data-k="big" role="status"></div>`;
     root.append(this.el);
     this.el.querySelector('.pause-btn')!.addEventListener('click', onPause);
@@ -50,6 +53,12 @@ export class Hud {
     this.toastUntil = performance.now() + seconds * 1000;
   }
 
+  /** Dòng nhỏ khen một pha vừa xong, kèm tiền thưởng nếu có. */
+  praise(text: string, money = 0) {
+    this.set('praise', money > 0 ? `${text} +${vnd(money)}` : text);
+    this.praiseUntil = performance.now() + 1100;
+  }
+
   update(st: RaceState) {
     const { player: p, track } = st;
     const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
@@ -58,6 +67,7 @@ export class Hud {
     this.set('speed', String(kmh(p.v)));
     this.set('stamina', pct(p.stamina / MAX_STAMINA), 'width');
     this.set('health', pct(p.health / p.bike.durability), 'width');
+    this.set('boost', pct(p.boost), 'width');
     this.set('me', along(p.s), 'left');
     st.rivals.forEach((r, i) => this.set(`r${i}`, along(r.s), 'left'));
     const foe = p.down > 0 ? null : targetOf(st, p, 4);
@@ -72,6 +82,7 @@ export class Hud {
 
     if (st.time < 0) this.toast(String(Math.ceil(-st.time)), 0.2);
     else if (performance.now() > this.toastUntil) this.set('big', '');
+    if (performance.now() > this.praiseUntil) this.set('praise', '');
   }
 
   remove() { this.el.remove(); }
@@ -112,7 +123,7 @@ export const homeHtml = (s: Save, high: boolean) => `
     <button data-act="shop">Tiệm xe</button>
     <button data-act="mute" aria-pressed="${s.muted}">${s.muted ? 'Bật tiếng' : 'Tắt tiếng'}</button>
     <button data-act="quality:${high ? 'low' : 'high'}">Đồ họa: ${high ? 'Cao' : 'Thấp'}</button>
-    <p class="keys"><kbd>W</kbd> ga <kbd>S</kbd> thắng <kbd>A</kbd><kbd>D</kbd> lái <kbd>J</kbd> đấm <kbd>K</kbd> đá <kbd>Esc</kbd> tạm dừng</p>
+    <p class="keys"><kbd>W</kbd> ga <kbd>S</kbd> thắng <kbd>A</kbd><kbd>D</kbd> lái <kbd>J</kbd> đấm <kbd>K</kbd> đá <kbd>L</kbd> vọt <kbd>Esc</kbd> tạm dừng</p>
   </footer>`;
 
 const stat = (label: string, v: number) => `<label>${label}<span class="bar"><i class="stamina" style="width:${Math.round(v * 100)}%"></i></span></label>`;
@@ -149,8 +160,9 @@ export function resultHtml(o: Outcome, raceIndex: number, result: NonNullable<Ra
       : result.place === 1 ? ['Về nhất!', 'Cả phố ra đứng xem.']
         : result.place <= 3 ? [`Hạng ${result.place}!`, 'Đủ để khoe với xóm.'] : [`Hạng ${result.place}`, 'Phải vào top 3 mới có thưởng.'];
   const money = o.change > 0 ? `<p class="gain">+${vnd(o.change)}</p>` : o.change < 0 ? `<p class="loss">−${vnd(-o.change)} ${result.kind === 'busted' ? 'tiền phạt' : 'tiền sửa xe'}</p>` : '';
+  const bonus = o.bonus > 0 ? `<p>Trong đó thưởng chơi táo bạo <b>${vnd(o.bonus)}</b></p>` : '';
   const next = result.kind === 'finish' && result.place <= 3 && raceIndex + 1 < RACES.length;
-  return `<div class="panel"><small>${race.name}</small><h2>${title}</h2><p>${note}</p>${money}${wallet(o.save)}
+  return `<div class="panel"><small>${race.name}</small><h2>${title}</h2><p>${note}</p>${money}${bonus}${wallet(o.save)}
     ${o.unlockedNew ? `<p>Đã mở chặng <b>${RACES[raceIndex + 1].name}</b></p>` : ''}
     ${saved ? '' : '<p class="loss">Trình duyệt không cho lưu, tiến trình sẽ mất khi đóng trang.</p>'}
     <div class="acts">${next ? `<button class="primary" data-act="race:${raceIndex + 1}">Chặng tiếp theo</button>` : ''}

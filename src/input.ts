@@ -1,10 +1,10 @@
 import type { Input } from './sim/race';
 
-export type Action = 'left' | 'right' | 'gas' | 'brake' | 'punch' | 'kick';
+export type Action = 'left' | 'right' | 'gas' | 'brake' | 'punch' | 'kick' | 'boost';
 
 const KEYS: Record<string, Action> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyJ: 'punch', KeyK: 'kick',
+  KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyJ: 'punch', KeyK: 'kick', KeyL: 'boost',
 };
 
 /** Các nút đang giữ. Mỗi phím hay ngón tay là một nguồn, giữ tối đa một nút. */
@@ -22,6 +22,7 @@ export class Controls {
     return {
       steer: Number(on.has('right')) - Number(on.has('left')),
       gas: on.has('gas') || (this.autoGas && !brake), brake, punch: on.has('punch'), kick: on.has('kick'),
+      ...(on.has('boost') && { boost: true }),
     };
   }
 }
@@ -50,7 +51,7 @@ export function bindTouch(pad: HTMLElement) {
   };
   const end = (e: PointerEvent) => { controls.release(`ngon-${e.pointerId}`); paint(); };
   const paint = () => {
-    const i = controls.read(), on: Record<string, boolean> = { left: i.steer < 0, right: i.steer > 0, brake: i.brake, punch: i.punch, kick: i.kick };
+    const i = controls.read(), on: Record<string, boolean> = { left: i.steer < 0, right: i.steer > 0, brake: i.brake, punch: i.punch, kick: i.kick, boost: !!i.boost };
     pad.querySelectorAll<HTMLElement>('[data-touch]').forEach((b) => b.classList.toggle('on', on[b.dataset.touch!]));
   };
   pad.addEventListener('pointerdown', (e) => { controls.autoGas = true; track(e); });

@@ -112,7 +112,16 @@ try {
     for (const type of ['dep', 'choi', 'chao']) await scene(`vung-${type}`, `at(foe, 461.2, 3.4); foe.weapon = { type: '${type}', uses: 4 }; foe.windup = 0.1;`);
     await scene('cam-chao', `at(foe, 462, 0.4); p.weapon = { type: 'chao', uses: 4 };`);
     await scene('danh-choi-trai', `at(foe, 461.2, 0.2); foe.weapon = null; p.weapon = { type: 'choi', uses: 5 }; p.attack = { type: 'punch', side: -1, t: 0.17 };`);
-    console.log(JSON.stringify({ console: log, remote: [...remote] }));
+    await scene('lach-sat', `at(foe, 470, 5); p.boost = 0.75; p.weapon = { type: 'dep', uses: 7 }; st.vehicles = [{ type: 'bus', s: 462, ps: 462, x: 4.1, px: 4.1, v: 10, cruise: 10, lane: 4.1, tint: 0.3 }];`);
+    // bấm phím thật: Vọt trên đường trống, rồi về đích để xem bảng kết quả có thưởng
+    await run(`(() => { const p = __game.st.player; __game.st.vehicles = []; __game.st.rivals.forEach((r) => { r.s = r.ps = 100; }); p.v = 20; p.boost = 1; p.weapon = null; __game.speed = 1; for (const code of ['KeyW', 'KeyL']) dispatchEvent(new KeyboardEvent('keydown', { code })); })()`);
+    await sleep(2500);
+    const boosted = await run(`({ kmh: Math.round(__game.st.player.v * 3.6), top: Math.round(__game.st.player.bike.vmax * 3.6), boost: +__game.st.player.boost.toFixed(2) })`);
+    writeFileSync(join(out, `vot${phone ? '-phone' : ''}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).result.data, 'base64'));
+    await run(`(() => { const st = __game.st, p = st.player; st.vehicles = []; st.cops = []; st.bonus = 240000; p.s = p.ps = st.track.finish - 20; })()`);
+    await sleep(4500);
+    writeFileSync(join(out, `ket-qua${phone ? '-phone' : ''}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).result.data, 'base64'));
+    console.log(JSON.stringify({ boosted, result: await run(`document.querySelector('.screen.result')?.innerText`), save: await run(`localStorage.getItem('quai-xe-sai-gon')`), console: log, remote: [...remote] }));
     finish(0);
   }
   const play = flags.find((f) => f.startsWith('--play='))?.slice(7);

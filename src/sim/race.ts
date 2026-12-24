@@ -1,11 +1,11 @@
 import {
-  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, COP, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, VEHICLES, WEAPONS, type WeaponType, WINDUP,
+  ATTACK_REACH_S, ATTACKS, type AttackType, type BikeDef, BOOST, COP, DT, FALL_TIME, HAZARDS, KMH, MAX_STAMINA, type RaceDef, RIVALS, SIDEWALK, START_S, STYLE, VEHICLES, WEAPONS, type WeaponType, WINDUP,
 } from '../data';
 import { type Hazard, copInput, hazardsBetween, makeHazards, rivalInput, spawnTraffic, stepTraffic, type Vehicle } from './ai';
 import { makeRng } from './rng';
 import { Track } from './track';
 
-export type Input = { steer: number; gas: boolean; brake: boolean; punch: boolean; kick: boolean };
+export type Input = { steer: number; gas: boolean; brake: boolean; punch: boolean; kick: boolean; boost?: boolean };
 export const NO_INPUT: Input = { steer: 0, gas: false, brake: false, punch: false, kick: false };
 
 export type Rider = {
@@ -26,6 +26,12 @@ export type Rider = {
   stamina: number;
   /** thời gian còn loạng choạng vì bị đá, đụng gì cũng ngã */
   kicked: number;
+  /** người vừa đá mình */
+  kicker: Rider | null;
+  /** thời gian còn tính là vừa chạm xe khác, để quẹt hông không được thưởng lách sát */
+  touched: number;
+  /** thanh Vọt, từ 0 đến 1; chỉ người chơi dùng */
+  boost: number; boosting: boolean;
   cooldown: number;
   /** đòn đang ra, side -1 là bên trái; t đếm lên từ 0 để vẽ */
   attack: null | { type: AttackType; side: number; t: number };
@@ -37,9 +43,11 @@ export type Rider = {
 };
 
 export type RaceEvent = {
-  type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'windup' | 'steal' | 'break' | 'go' | 'siren' | 'escaped' | 'busted'; rider: Rider;
+  type: 'crash' | 'brush' | 'pothole' | 'swing' | 'hit' | 'windup' | 'steal' | 'break' | 'near' | 'down' | 'go' | 'siren' | 'escaped' | 'busted'; rider: Rider;
   /** với 'hit' và 'swing': người đánh và vũ khí đã dùng */
   by?: Rider; weapon?: WeaponType;
+  /** với 'near' và 'down': tiền thưởng vừa cộng */
+  money?: number;
 };
 
 export type Cop = { rider: Rider; at: number; phase: 'wait' | 'chase' | 'gone'; time: number };
@@ -51,6 +59,8 @@ export type RaceState = {
   player: Rider; rivals: Rider[]; cops: Cop[];
   /** cảnh sát đã áp sát được bao lâu */
   bust: number;
+  /** tiền thưởng chơi táo bạo, chỉ nhận khi về đích */
+  bonus: number;
   vehicles: Vehicle[]; hazards: Hazard[];
   /** sự kiện của bước vừa chạy, cho âm thanh và giao diện */
   events: RaceEvent[];
@@ -60,7 +70,7 @@ export type RaceState = {
 function makeRider(name: string, bike: BikeDef, s: number, x: number, aggression = 0): Rider {
   return {
     name, aggression, bike, s, x, v: 0, vx: 0, ps: s, px: x, health: bike.durability, down: 0, thrown: 0, safe: 0,
-    stamina: MAX_STAMINA, kicked: 0, cooldown: 0, attack: null, weapon: null, windup: 0, finishedAt: null,
+    stamina: MAX_STAMINA, kicked: 0, kicker: null, touched: 0, boost: 0, boosting: false, cooldown: 0, attack: null, weapon: null, windup: 0, finishedAt: null,
   };
 }
 
@@ -75,17 +85,30 @@ export function createRace(def: RaceDef, bike: BikeDef, seed: number): RaceState
       at: START_S + track.length * f, phase: 'wait', time: 0,
       rider: makeRider('Cảnh sát', { ...bike, id: 'cop', vmax: def.copV, accel: 11, grip: 1.3 }, 0, 2, 0.6),
     })),
-    bust: 0,
+    bust: 0, bonus: 0,
     vehicles: [], hazards: makeHazards(track, rng), events: [], result: null,
   };
+  st.player.boost = BOOST.start;
   const fierce = [...st.rivals].sort((a, b) => b.aggression - a.aggression);
   def.weapons.forEach((type, i) => { fierce[i].weapon = { type, uses: WEAPONS[type].uses }; });
   spawnTraffic(st);
   return st;
 }
 
-export function crash(st: RaceState, r: Rider) {
+/** Người chơi vừa làm một pha táo bạo: nạp Vọt và cộng tiền tới mức tối đa của chặng. */
+function reward(st: RaceState, type: 'near' | 'down', rider: Rider) {
+  if (st.result) return;
+  const money = Math.min(STYLE[type], st.def.prizes[0] * STYLE.cap - st.bonus);
+  st.bonus += money;
+  charge(st.player, BOOST[type]);
+  st.events.push({ type, rider, money });
+}
+const charge = (r: Rider, k: number) => { r.boost = Math.min(1, r.boost + k); };
+
+/** by: người đánh ngã, bỏ trống là tự ngã. */
+export function crash(st: RaceState, r: Rider, by?: Rider | null) {
   if (r.down > 0) return;
+  if (by === st.player && st.rivals.includes(r)) reward(st, 'down', r);
   st.events.push({ type: 'crash', rider: r });
   r.health = Math.max(0, r.health - 10 - r.v * 0.4);
   r.down = FALL_TIME;
@@ -96,6 +119,8 @@ export function crash(st: RaceState, r: Rider) {
   r.attack = null;
   r.weapon = null;
   r.windup = 0;
+  r.boost /= 2;
+  r.boosting = false;
 }
 
 const riders = (st: RaceState) => [st.player, ...st.rivals, ...st.cops.filter((c) => c.phase !== 'wait').map((c) => c.rider)];
@@ -141,7 +166,8 @@ function strike(st: RaceState, r: Rider, type: AttackType) {
   if (!o) return;
   o.stamina -= a.damage;
   o.vx += side * a.push;
-  if (type === 'kick') o.kicked = 0.5;
+  if (type === 'kick') { o.kicked = 0.5; o.kicker = r; }
+  if (r === st.player) charge(r, BOOST.hit);
   st.events.push({ type: 'hit', rider: o, by: r, weapon });
   if (held && --held.uses <= 0) {
     r.weapon = null;
@@ -155,7 +181,7 @@ function strike(st: RaceState, r: Rider, type: AttackType) {
     o.windup = 0;
     st.events.push({ type: 'steal', rider: r, weapon: got });
   }
-  if (o.stamina <= 0) crash(st, o);
+  if (o.stamina <= 0) crash(st, o, r);
 }
 
 /** Hai tay đua chạm nhau thì đẩy nhau ra, không ngã. */
@@ -192,8 +218,11 @@ export function moveRider(st: RaceState, r: Rider, input: Input) {
   r.safe = Math.max(0, r.safe - DT);
   r.kicked = Math.max(0, r.kicked - DT);
   r.stamina = Math.min(MAX_STAMINA, r.stamina + 3 * DT);
+  r.touched = Math.max(0, r.touched - DT);
   const p = track.at(r.s);
-  let a = input.brake ? -15 : input.gas ? r.bike.accel * (1 - (r.v / r.bike.vmax) ** 2) : -2.5;
+  const boosting = r.boosting = !!input.boost && !input.brake && r.boost > 0, vmax = r.bike.vmax * (boosting ? BOOST.vmax : 1);
+  if (boosting) r.boost = Math.max(0, r.boost - DT / BOOST.seconds);
+  let a = input.brake ? -15 : input.gas || boosting ? r.bike.accel * (boosting ? BOOST.accel : 1) * (1 - (r.v / vmax) ** 2) : -2.5;
   a -= 5 * p.grade;
   const offroad = Math.abs(r.x) > track.halfWidth;
   if (offroad && r.v > r.bike.vmax * 0.5) a -= 12;
@@ -221,7 +250,12 @@ const RIDER = { len: 1.8, wid: 0.7 };
 
 function collide(st: RaceState, r: Rider) {
   if (r.safe > 0) return;
-  for (const o of st.vehicles) hit(st, r, o.s, o.x, o.v, VEHICLES[o.type]);
+  for (const o of st.vehicles) {
+    hit(st, r, o.s, o.x, o.v, VEHICLES[o.type]);
+    if (r !== st.player || r.down > 0 || r.touched > 0 || (r.ps < o.ps) === (r.s < o.s) || Math.abs(r.v - o.v) < STYLE.speed) continue;
+    const gap = Math.abs(r.x - o.x) - (VEHICLES[o.type].wid + RIDER.wid) / 2;
+    if (gap > 0 && gap < STYLE.gap) reward(st, 'near', r);
+  }
   for (const h of hazardsBetween(st.hazards, r.s - 8, r.s + 8)) {
     if (h.type !== 'pothole') { hit(st, r, h.s, h.x, 0, HAZARDS[h.type]); continue; }
     // đi vào ổ gà: chỉ tính một lần, đúng lúc bánh xe qua tâm
@@ -239,7 +273,8 @@ function hit(st: RaceState, r: Rider, s: number, x: number, v: number, size: { l
   const depthS = (size.len + RIDER.len) / 2 - Math.abs(ds), depthX = (size.wid + RIDER.wid) / 2 - Math.abs(dx);
   if (r.down > 0 || depthS <= 0 || depthX <= 0) return;
   const closing = (r.v - v) * -Math.sign(ds);
-  if (r.kicked > 0) crash(st, r);
+  r.touched = 0.5;
+  if (r.kicked > 0) crash(st, r, r.kicker);
   else if (depthX < 0.22) {
     // quẹt hông: bị đẩy ra và chậm lại một chút
     r.x += Math.sign(dx) * depthX;

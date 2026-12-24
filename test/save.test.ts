@@ -24,6 +24,15 @@ describe('kết quả chặng', () => {
     expect(settle(rich, 0, { kind: 'wrecked' }).change).toBe(-REPAIR_COST);
     expect(settle({ ...newSave(), money: 100 }, 2, { kind: 'busted' }).save.money).toBe(0);
   });
+  test('thưởng chơi táo bạo chỉ nhận khi về đích', () => {
+    const win = settle(newSave(), 0, { kind: 'finish', place: 5 }, 120_000);
+    expect([win.change, win.bonus, win.save.money, win.save.unlocked]).toEqual([120_000, 120_000, 120_000, 1]);
+    for (const kind of ['busted', 'wrecked'] as const) {
+      const o = settle({ ...newSave(), money: 9_000_000 }, 0, { kind }, 120_000);
+      expect(o.bonus).toBe(0);
+      expect(o.change).toBe(kind === 'busted' ? -RACES[0].fine : -REPAIR_COST);
+    }
+  });
   test('giữ thành tích tốt nhất và không sửa bản lưu cũ', () => {
     const a = settle(newSave(), 0, { kind: 'finish', place: 2 }).save;
     const b = settle(a, 0, { kind: 'finish', place: 6 }).save;

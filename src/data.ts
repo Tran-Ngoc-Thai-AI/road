@@ -133,5 +133,9 @@ export const WEAPONS: Record<WeaponType, { name: string; reach: number; damage: 
 };
 /** đối thủ giơ vũ khí bao lâu (giây) trước khi đánh, để người chơi kịp né hoặc giật */
 export const WINDUP = 0.5;
+/** Vọt: nhanh hơn bao nhiêu lần, xả hết thanh trong bao lâu (giây), và mức nạp (thanh đầy là 1) */
+export const BOOST = { start: 0.3, vmax: 1.2, accel: 1.6, seconds: 4, near: 0.12, hit: 0.08, down: 0.25 };
+/** Lách sát: khoảng hở tối đa (m), chênh tốc độ tối thiểu; tiền thưởng và phần tối đa so với thưởng hạng 1 */
+export const STYLE = { gap: 0.6, speed: 25 * KMH, near: 20_000, down: 100_000, cap: 0.2 };
 export const ATTACK_REACH_S = 2.4;
 export const MAX_STAMINA = 100;

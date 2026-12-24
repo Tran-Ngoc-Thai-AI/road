@@ -1,0 +1,15 @@
+
+> quai-xe-sai-gon@1.0.0 build
+> tsc --noEmit && vite build
+
+[36mvite v8.4.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 32 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.55 kB │ gzip:   0.38 kB
+dist/assets/index-u_xl2UH7.css    7.56 kB │ gzip:   2.52 kB
+dist/assets/index-C2dLfkkK.js   716.06 kB │ gzip: 190.94 kB
+
+[32m✓ built in 389ms[39m
+6600340	dist

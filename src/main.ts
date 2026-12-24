@@ -1,7 +1,7 @@
 import '../style.css';
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BIKES, DT, RACES } from './data';
+import { BIKES, DT, RACES, WEAPONS } from './data';
 import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
 import { bindKeyboard, controls } from './input';
 import { loadAssets } from './render/assets';
@@ -140,6 +140,10 @@ function step() {
     if (e.type === 'go') hud!.toast('Chạy!');
     else if (e.type === 'siren') hud!.toast('Cảnh sát!');
     else if (e.type === 'escaped') hud!.toast('Cắt đuôi!');
+    else if (e.type === 'near') hud!.praise('Lách sát!', e.money!);
+    else if (e.type === 'down') hud!.praise(`Hạ ${e.rider.name}!`, e.money!);
+    else if (e.type === 'steal') hud!.praise(`Giật được ${WEAPONS[e.weapon!].name.toLowerCase()}!`);
+    else if (e.type === 'break' && e.rider === st.player) hud!.praise(`${WEAPONS[e.weapon!].name} gãy rồi!`);
   }
   if (!st.result || mode !== 'race') return;
   if (after === 0 && st.result.kind === 'finish') sound!.finish(st.result.place <= 3);
@@ -148,7 +152,7 @@ function step() {
   if (after < 2) return;
   mode = 'over';
   sound!.stop();
-  const o = settle(save, raceIndex, st.result), stored = commit(o.save);
+  const o = settle(save, raceIndex, st.result, st.bonus), stored = commit(o.save);
   showScreen('result', resultHtml(o, raceIndex, st.result, stored), actions);
 }
 
