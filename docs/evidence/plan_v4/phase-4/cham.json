@@ -1,0 +1,160 @@
+{
+ "steps": {
+  "cham": {
+   "steer": 0,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "keo phai 22": {
+   "steer": 0.2,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "keo phai 130": {
+   "steer": 1,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "keo nguoc lai 38": {
+   "steer": 0.2,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "keo han sang trai": {
+   "steer": -1,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "them ngon Dam": {
+   "steer": -1,
+   "gas": true,
+   "brake": false,
+   "punch": true,
+   "boost": false
+  },
+  "ngon 2 truot sang Vot": {
+   "steer": -1,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": true
+  },
+  "nhac ngon lai": {
+   "steer": 0,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "nhac het": {
+   "steer": 0,
+   "gas": true,
+   "brake": false,
+   "punch": false,
+   "boost": false
+  },
+  "Thang": {
+   "steer": 0,
+   "gas": false,
+   "brake": true,
+   "punch": false,
+   "boost": false
+  }
+ },
+ "boxes": [
+  [
+   "8/8",
+   22,
+   10,
+   73,
+   58
+  ],
+  [
+   "route",
+   169,
+   22,
+   523,
+   30
+  ],
+  [
+   "Sức \n ",
+   22,
+   74,
+   166,
+   165
+  ],
+  [
+   "63km/h",
+   666,
+   14,
+   762,
+   53
+  ],
+  [
+   "pause-btn",
+   778,
+   12,
+   826,
+   60
+  ],
+  [
+   "stick",
+   34,
+   280,
+   202,
+   344
+  ],
+  [
+   "Vọt",
+   660,
+   210,
+   738,
+   288
+  ],
+  [
+   "Đấm",
+   748,
+   210,
+   826,
+   288
+  ],
+  [
+   "Thắng",
+   660,
+   298,
+   738,
+   376
+  ],
+  [
+   "Đá",
+   748,
+   298,
+   826,
+   376
+  ]
+ ],
+ "overlap": [],
+ "buzz": [
+  [
+   25,
+   true
+  ],
+  [
+   25,
+   true
+  ]
+ ],
+ "hint": "Kéo ngón cái trái để lái, xe tự lên ga",
+ "console": [],
+ "remote": []
+}

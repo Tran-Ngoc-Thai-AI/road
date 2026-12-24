@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { BIKES, DT, RACES } from '../src/data';
-import { Clock, freezeOf } from '../src/feel';
+import { buzzOf, Clock, freezeOf } from '../src/feel';
 import { autopilot } from '../src/sim/ai';
 import { createRace, stepRace } from '../src/sim/race';
 
@@ -42,4 +42,9 @@ test('chỉ khựng khi người chơi có tham gia, và không quá 0,1 giây',
     expect(freezeOf(e, p)).toBeGreaterThanOrEqual(0.05);
     expect(freezeOf(e, p)).toBeLessThanOrEqual(0.1);
   }
+});
+test('điện thoại chỉ rung vì chuyện của người chơi', () => {
+  const st = createRace(RACES[0], BIKES[0], 1), [a, b] = st.rivals, p = st.player;
+  for (const e of [{ type: 'hit', rider: a, by: b }, { type: 'crash', rider: a }, { type: 'go', rider: p }] as const) expect(buzzOf(e, p)).toBe(0);
+  expect(buzzOf({ type: 'crash', rider: p }, p)).toBeGreaterThan(buzzOf({ type: 'hit', rider: a, by: p }, p));
 });

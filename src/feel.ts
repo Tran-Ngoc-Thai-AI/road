@@ -8,6 +8,14 @@ export function freezeOf(e: RaceEvent, player: Rider): number {
   return 0;
 }
 
+/** Điện thoại rung bao nhiêu mili giây; chỉ những gì xảy ra với người chơi. */
+export function buzzOf(e: RaceEvent, player: Rider): number {
+  if (e.type === 'hit') return e.rider === player ? 45 : e.by === player ? 25 : 0;
+  if (e.type === 'down') return 60;
+  if (e.rider !== player) return 0;
+  return { crash: 180, pothole: 35, near: 12, brush: 20, steal: 30 }[e.type as string] ?? 0;
+}
+
 /** Đồng hồ của ván chơi: đổi thời gian thật thành các bước mô phỏng đều nhau. Khựng chỉ dời bước sang sau, không đổi bước nào. */
 export class Clock {
   private acc = 0;

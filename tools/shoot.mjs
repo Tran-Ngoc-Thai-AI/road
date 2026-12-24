@@ -3,6 +3,7 @@
 // --parts: liệt kê các lưới nhiều tam giác nhất trong từng cảnh.
 // --live: thay vì chụp, để máy tự lái mỗi chặng 12 giây và đo fps. --switch: đổi chặng 10 lần xem bộ nhớ GPU có phình không.
 // --play=<chặng> [--stop]: máy tự lái trọn chặng ở tốc độ nhanh tới bảng kết quả, chụp lúc ngã, lúc cảnh sát đuổi và lúc xong. --stop: dừng xe khi cảnh sát bám theo để bị bắt (dẹp hết xe cộ, kẻo bị tông nát xe trước).
+// --touch (kèm --phone): lái bằng cử chỉ hai ngón trên lượt đầu của người mới.
 // --calm: giả lập máy bật giảm chuyển động.
 // --fight: dựng tay cảnh đánh nhau (đối thủ giơ vũ khí, đang cầm, đánh trúng) rồi chụp.
 import { spawn, spawnSync } from 'node:child_process';
@@ -100,6 +101,39 @@ try {
     const report = JSON.stringify({ quality, phone, live, console: log, remote: [...remote] }, null, 1);
     writeFileSync(join(out, `live-${quality}${phone ? '-phone' : ''}.json`), report);
     console.log(report);
+    finish(0);
+  }
+  if (flags.includes('--touch')) {
+    // lượt đầu của người mới, lái bằng hai ngón tay thật (cần --phone)
+    await run(`localStorage.clear()`);
+    await run(`document.querySelector('[data-act="race:0"]').click()`);
+    const finger = (type, ...pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([id, x, y]) => ({ id, x, y })) });
+    const read = () => run(`(() => { const i = __game.controls.read(); return { steer: +i.steer.toFixed(2), gas: i.gas, brake: i.brake, punch: i.punch, boost: !!i.boost }; })()`);
+    const at = async (name) => { const r = await run(`(() => { const b = document.querySelector('[data-touch="${name}"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); return r; };
+    const snap = async (name) => writeFileSync(join(out, `${name}.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).result.data, 'base64'));
+    const steps = {}, note = async (name) => { await sleep(120); steps[name] = await read(); };
+    const [punch, boost, brake] = [await at('punch'), await at('boost'), await at('brake')];
+    await finger('touchStart', [1, 170, 280]); await note('cham');
+    await finger('touchMove', [1, 192, 280]); await note('keo phai 22');
+    await finger('touchMove', [1, 300, 285]); await note('keo phai 130');
+    await finger('touchMove', [1, 262, 285]); await note('keo nguoc lai 38');
+    await finger('touchMove', [1, 160, 285]); await note('keo han sang trai');
+    await finger('touchStart', [1, 160, 285], [2, ...punch]); await note('them ngon Dam');
+    await finger('touchMove', [1, 160, 285], [2, ...boost]); await note('ngon 2 truot sang Vot');
+    await finger('touchMove', [1, 270, 285], [2, ...boost]); await sleep(900); await finger('touchMove', [1, 215, 285], [2, ...boost]); await sleep(1200); await snap('cham-hai-ngon');
+    await finger('touchEnd', [2, ...boost]); await note('nhac ngon lai');
+    await finger('touchEnd'); await note('nhac het');
+    await finger('touchStart', [3, ...brake]); await note('Thang'); await finger('touchEnd');
+    // đấm thật một đối thủ kề bên, xem máy có được lệnh rung không
+    await run(`window.__buzz = []; const v = navigator.vibrate.bind(navigator); navigator.vibrate = (ms) => (__buzz.push([ms, v(ms)]), true)`);
+    await run(`{ const { player: p, rivals: [r] } = __game.st; Object.assign(r, { s: p.s + 0.3, x: p.x + 1.3, v: p.v, weapon: undefined, windup: 0 }); }`);
+    await finger('touchStart', [4, ...punch]); await sleep(500); await finger('touchEnd');
+    const buzz = await run('__buzz');
+    const boxes = await run(`[...document.querySelectorAll('.pad button, .stick, .bars, .place, .speed, .pause-btn, .route')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 6) || e.className, Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; })`);
+    const overlap = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a[1] < b[3] && b[1] < a[3] && a[2] < b[4] && b[2] < a[4]).map((b) => `${a[0]}/${b[0]}`));
+    await sleep(400); const hint = await run(`document.querySelector('.hint').innerText`); await snap('goi-y');
+    const report = JSON.stringify({ steps, boxes, overlap, buzz, hint, console: log, remote: [...remote] }, null, 1);
+    writeFileSync(join(out, 'cham.json'), report); console.log(report.replace(/\s+/g, ' '));
     finish(0);
   }
   if (flags.includes('--fight')) {

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BIKES, DT, RACES, WEAPONS } from './data';
 import { pauseAudio, RaceSound, resumeAudio, setMuted, unlockAudio } from './audio';
-import { Clock, freezeOf } from './feel';
+import { buzzOf, Clock, freezeOf } from './feel';
+import { type Hints, hintsFor } from './hints';
 import { bindKeyboard, controls } from './input';
 import { loadAssets } from './render/assets';
 import { bikePhotos } from './render/photo';
@@ -35,6 +36,7 @@ let st: RaceState;
 let view: RaceView | undefined;
 let hud: Hud | undefined;
 let sound: RaceSound | undefined;
+let hints: Hints | undefined;
 /** thời gian đã trôi từ lúc chặng kết thúc, để xem nốt cảnh trước khi hiện bảng kết quả */
 let after = 0;
 const clock = new Clock();
@@ -75,6 +77,7 @@ function startRace(index: number) {
   hideScreen();
   load(index, Math.floor(Math.random() * 1e9));
   hud = new Hud(st, pause);
+  hints = hintsFor(save.best, touch.matches);
   unlockAudio();
   sound = new RaceSound(st);
   controls.clear();
@@ -145,6 +148,9 @@ function step() {
     sound!.event(e);
     view!.event(e);
     if (!calm) clock.freeze(freezeOf(e, st.player));
+    // trình duyệt chỉ cho rung sau khi người dùng đã chạm; iPhone không có vibrate
+    const buzz = touch.matches && navigator.userActivation?.hasBeenActive ? buzzOf(e, st.player) : 0;
+    if (buzz) navigator.vibrate?.(buzz);
     if (e.type === 'go') hud!.toast('Chạy!');
     else if (e.type === 'siren') hud!.toast('Cảnh sát!');
     else if (e.type === 'escaped') hud!.toast('Cắt đuôi!');
@@ -153,6 +159,8 @@ function step() {
     else if (e.type === 'steal') hud!.praise(`Giật được ${WEAPONS[e.weapon!].name.toLowerCase()}!`);
     else if (e.type === 'break' && e.rider === st.player) hud!.praise(`${WEAPONS[e.weapon!].name} gãy rồi!`);
   }
+  const hint = hints?.next(st);
+  if (hint) hud!.hint(hint);
   if (!st.result || mode !== 'race') return;
   if (after === 0 && st.result.kind === 'finish') sound!.finish(st.result.place <= 3);
   if (after === 0) hud!.toast(st.result.kind === 'finish' ? `Hạng ${st.result.place}!` : st.result.kind === 'busted' ? 'Bị bắt!' : 'Xe nát!', 3);
@@ -177,7 +185,7 @@ function shot(index: number, seconds: number, fall = 0, seed = 11) {
   return { s: Math.round(st.player.s), down: st.player.down, result: st.result };
 }
 
-const dev = { st: undefined as RaceState | undefined, renderer, bot: false, speed: 1, shot };
+const dev = { st: undefined as RaceState | undefined, renderer, bot: false, speed: 1, shot, controls };
 if (import.meta.env.DEV) Object.assign(window, { __game: dev });
 
 let last = 0, alpha = 0;

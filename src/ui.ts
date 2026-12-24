@@ -13,6 +13,7 @@ export class Hud {
   private cache = new Map<string, string>();
   private toastUntil = 0;
   private praiseUntil = 0;
+  private hintUntil = 0;
 
   constructor(st: RaceState, onPause: () => void) {
     this.el.className = 'hud';
@@ -31,10 +32,11 @@ export class Hud {
       <div class="cop" data-k="copBox"><span data-k="cop"></span></div>
       <button class="pause-btn" data-k="pause" aria-label="Tạm dừng"><i></i><i></i></button>
       <div class="pad">
-        <div><button data-touch="left" aria-label="Lái trái">◀</button><button data-touch="right" aria-label="Lái phải">▶</button></div>
-        <div><button data-touch="boost">Vọt</button><button data-touch="brake">Thắng</button><button data-touch="punch">Đấm</button><button data-touch="kick">Đá</button></div>
+        <div class="steer" role="group" aria-label="Kéo ngang để lái"><span class="stick"><i></i></span></div>
+        <div class="acts4"><button data-touch="boost">Vọt</button><button data-touch="punch">Đấm</button><button data-touch="brake">Thắng</button><button data-touch="kick">Đá</button></div>
       </div>
       <div class="praise" data-k="praise"></div>
+      <div class="hint" data-k="hintBox" role="status"><span data-k="hint"></span></div>
       <div class="big" data-k="big" role="status"></div>`;
     root.append(this.el);
     this.el.querySelector('.pause-btn')!.addEventListener('click', onPause);
@@ -58,6 +60,12 @@ export class Hud {
   praise(text: string, money = 0) {
     this.set('praise', money > 0 ? `${text} +${vnd(money)}` : text);
     this.praiseUntil = performance.now() + 1100;
+  }
+
+  hint(text: string) {
+    this.set('hint', text);
+    this.set('hintBox', '1', 'opacity');
+    this.hintUntil = performance.now() + 2800;
   }
 
   update(st: RaceState) {
@@ -85,6 +93,7 @@ export class Hud {
     if (st.time < 0) this.toast(String(Math.ceil(-st.time)), 0.2);
     else if (performance.now() > this.toastUntil) this.set('big', '');
     if (performance.now() > this.praiseUntil) this.set('praise', '');
+    if (performance.now() > this.hintUntil) this.set('hintBox', '0', 'opacity');
   }
 
   remove() { this.el.remove(); }

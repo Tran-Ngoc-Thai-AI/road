@@ -25,6 +25,8 @@ canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
 .rush { inset: 0; opacity: 0; transition: opacity .2s; background: repeating-conic-gradient(from 0deg at 50% 52%, #fff0 0deg 5deg, #fff7 5.6deg 6deg, #fff0 6.6deg 11deg, #fff5 11.3deg 11.6deg, #fff0 12deg 17deg); -webkit-mask: radial-gradient(ellipse at 50% 52%, #0000 58%, #000 96%); mask: radial-gradient(ellipse at 50% 52%, #0000 58%, #000 96%); }
 .praise { top: 40%; left: 0; right: 0; text-align: center; font-size: clamp(18px, 2.4vw, 28px); font-weight: 900; font-style: italic; }
 .foe { top: 52px; left: 50%; width: 260px; margin-left: -130px; text-align: center; transition: opacity .15s; opacity: 0; }
+.hint { top: 112px; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity .25s; }
+.hint span { display: inline-block; padding: 7px 18px; border-radius: 4px; background: #1d1a26d9; font-size: clamp(16px, 1.6vw, 22px); }
 .speed { right: 24px; bottom: 12px; font-size: 18px; }
 .speed b { font-size: 58px; line-height: 1; font-style: italic; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .big { top: 24%; left: 0; right: 0; text-align: center; font-size: clamp(34px, 8vw, 84px); font-weight: 900; font-style: italic; color: var(--vang); text-shadow: 0 4px 0 var(--do), 0 8px 18px #0009; }
@@ -79,9 +81,13 @@ button:focus-visible { outline: 4px solid var(--vang); outline-offset: 3px; }
 @media (pointer: coarse) {
   .keys { display: none; }
   .hud > .pad { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; padding: 0 max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
-  .pad > div { display: flex; gap: 12px; align-items: flex-end; }
+  .acts4 { display: grid; grid-template-columns: auto auto; gap: 10px; align-self: end; margin-left: auto; }
+  .steer { position: absolute; left: 0; bottom: 0; width: 46vw; height: 68dvh; pointer-events: auto; touch-action: none; }
+  .stick { position: absolute; left: 118px; bottom: 46px; width: 168px; height: 64px; margin-left: -84px; border: 2px solid #fff8; border-radius: 32px; background: #1d1a2680; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font-size: 18px; }
+  .stick::before { content: '◀'; } .stick::after { content: '▶'; }
+  .stick i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: var(--kem); opacity: .85; }
   .pad button { width: 78px; height: 78px; border: 2px solid #fff8; border-radius: 50%; font-weight: 800; font-size: 16px; color: var(--kem); background: #1d1a2680; pointer-events: auto; touch-action: none; -webkit-touch-callout: none; }
-  .pad [data-touch="left"], .pad [data-touch="right"] { width: 88px; height: 88px; font-size: 30px; }
+  .hint { top: 92px; }
   .pad button.on { background: var(--do); }
   .bars { top: 74px; bottom: auto; font-size: 13px; } .bars label { grid-template-columns: 34px 110px; } .bar { height: 9px; }
   .speed { top: 14px; right: 82px; bottom: auto; } .speed b { font-size: 38px; }
