@@ -3,8 +3,8 @@ import { BIKES, COP, DT, RACES } from '../src/data';
 import { createRace, crash, type Input, NO_INPUT, type RaceState, stepRace } from '../src/sim/race';
 
 /** Đường trống, người chơi vừa chạm mốc làm cảnh sát xuất hiện. */
-function chase(v = BIKES[0].vmax): RaceState {
-  const st = createRace(RACES[0], BIKES[0], 1);
+function chase(v = BIKES[0].vmax, race = RACES[0], bike = BIKES[0]): RaceState {
+  const st = createRace(race, bike, 1);
   st.vehicles = []; st.hazards = []; st.rivals = []; st.time = 0;
   st.player.s = st.cops[0].at; st.player.v = v;
   return st;
@@ -26,6 +26,18 @@ test('dừng xe thì bị bắt sau đúng 1,5 giây bị áp sát', () => {
   run(st, 20, { brake: true }, () => { if (st.bust > 0) close++; });
   expect(st.result).toEqual({ kind: 'busted' });
   expect(close * DT).toBeCloseTo(COP.bustTime, 1);
+});
+
+test('đang chạy hết ga mà thắng gấp thì cảnh sát ở chặng nào cũng dừng kịp bên cạnh', () => {
+  const missed: string[] = [];
+  for (const race of RACES) for (const bike of BIKES) for (const seconds of [0, 2, 5, 10, 15]) {
+    const st = chase(bike.vmax, race, bike), cop = st.cops[0];
+    for (let i = 0; i < seconds / DT; i++) stepRace(st, { ...NO_INPUT, gas: true, steer: Math.max(-1, Math.min(1, (2 - st.player.x) * 0.5)) });
+    if (cop.phase !== 'chase') continue; // đã cắt đuôi
+    run(st, 15, { brake: true });
+    if (st.result?.kind !== 'busted') missed.push(`${race.id} ${bike.id} ${seconds} giây: cách ${Math.round(cop.rider.s - st.player.s)} m`);
+  }
+  expect(missed).toEqual([]);
 });
 
 test('ngã khi cảnh sát ở sát sau lưng thì bị bắt', () => {

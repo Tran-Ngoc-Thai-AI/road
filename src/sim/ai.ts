@@ -152,10 +152,10 @@ export function copInput(st: RaceState, r: Rider): Input {
   const chasing = st.cops.some((c) => c.rider === r && c.phase === 'chase');
   if (!chasing) return autopilot(st, r, st.track.halfWidth - 1.5, 8);
   const helpless = player.down > 0 || player.v < COP.slow;
-  // đủ gần thì chạy kèm, người chơi nằm đất thì dừng lại bên cạnh
-  const stopping = (r.v * r.v) / 30 + 3;
+  // đủ gần thì chạy kèm; luôn chừa đủ quãng phanh (15 m/s²) để người chơi thắng gấp thì vẫn dừng kịp bên cạnh
+  const stopping = (r.v * r.v - player.v * player.v) / 30;
   const cmd = autopilot(st, r, player.x + (Math.sign(r.x - player.x) || 1) * 1.4, gap > 3 ? r.bike.vmax : Math.max(0, player.v + gap));
-  if (helpless && gap < stopping) { cmd.gas = false; cmd.brake = true; }
+  if (stopping > gap - (helpless ? 3 : -1)) { cmd.gas = false; cmd.brake = true; }
   if (targetOf(st, r, ATTACKS.punch.reach) === player && rng() < 0.9 * DT) cmd.punch = true;
   return cmd;
 }
